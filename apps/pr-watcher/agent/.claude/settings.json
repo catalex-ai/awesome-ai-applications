@@ -2,6 +2,6 @@
   "enableAllProjectMcpServers": true,
   "permissions": {
     "allow": ["mcp__desk"],
-    "deny": ["Edit(./CLAUDE.md)", "Edit(./.claude/**)", "Edit(./kit/**)"]
+    "deny": ["Read(./data/**)", "Edit(./CLAUDE.md)", "Edit(./.claude/**)", "Edit(./kit/**)"]
   }
 }

@@ -51,6 +51,8 @@ class AppFilesTest(unittest.TestCase):
         for app in APPS:
             with self.subTest(app.name):
                 rules = json.loads((app / "agent/.claude/settings.json").read_text())["permissions"]
+                if conf(app).get("KIT") == "yes":  # everyone's records are in data/, so only the app's own code may open it
+                    self.assertTrue({"Read", "Read(./data/**)"} & set(rules["deny"]))
                 self.assertTrue({"Edit(./CLAUDE.md)", "Edit(./.claude/**)"} <= set(rules["deny"]) or "Edit" in rules["deny"])
                 for rule in rules["allow"]:
                     self.assertNotIn(rule, ("Bash", "Edit", "Write", "Read"))
