@@ -115,7 +115,9 @@ class LifeAdminTest(unittest.TestCase):
     def test_yearly_costs_are_exact(self):
         for title, cost, currency, every in (("Music", "9.99", "USD", 1), ("Phone", "0.10", "USD", 1), ("Insurance", "1,200", "INR", 12), ("Filter", "50", "", 4), ("Passport", "36", "USD", 0)):
             self.save(title=title, kind="other", cost=cost, currency=currency, every_months=every, due="2027-03-01")
+        self.save(title="Letter", kind="other", cost="999", currency="INR", every_months=12, from_file=True)
         text = self.ok("yearly_costs")
+        self.assertIn("Not counted until the person confirms them: Letter", text)
         self.assertIn("USD: 121.08 a year, 10.09 a month", text)
         self.assertIn("INR: 1350.00 a year", text)  # 50 took the last currency used
         self.assertIn("Once only, not in the total:\n- Passport: 36.00 USD", text)

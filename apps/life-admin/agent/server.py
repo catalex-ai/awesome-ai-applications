@@ -283,9 +283,11 @@ def coming_up(days: int = 90) -> str:
 @tool
 def yearly_costs() -> str:
     """What the saved things cost in a year, added up exactly for each currency, highest first. One-off costs are apart. Never add up yourself."""
-    out, once = {}, []
+    out, once, waiting = {}, [], []
     for t in every_thing():
-        if t["cost"] and t["every"]:
+        if t["cost"] and not t["checked"]:
+            waiting.append(name(t))
+        elif t["cost"] and t["every"]:
             out.setdefault(t["currency"], []).append((Decimal(t["cost"]) * 12 / t["every"], name(t), f"{t['cost']} every {t['every']} months"))
         elif t["cost"]:
             once.append(f"{name(t)}: {t['cost']} {t['currency']}")
@@ -293,7 +295,7 @@ def yearly_costs() -> str:
     for currency, costs in sorted(out.items()):
         total = sum(c[0] for c in costs)
         lines += [f"{currency}: {total:.2f} a year, {total / 12:.2f} a month on average"] + [f"- {title}: {cost:.2f} a year ({basis})" for cost, title, basis in sorted(costs, key=lambda c: (-c[0], c[1]))]
-    return "\n".join(lines + (["Once only, not in the total:"] + [f"- {x}" for x in once] if once else [])) or "No costs are saved."
+    return "\n".join(lines + (["Once only, not in the total:"] + [f"- {x}" for x in once] if once else []) + ([f"Not counted until the person confirms them: {', '.join(waiting)}"] if waiting else [])) or "No costs are saved."
 
 
 @tool
