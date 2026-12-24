@@ -22,10 +22,11 @@ for prefix, code in state["fail"].items():
 if words[0] == "version":
     path.write_text(json.dumps(state)); print("CatalEx " + state["version"]); sys.exit()
 if words[0] == "status":
-    end({"configured": state["signed_in"], "mode": "connect" if state["signed_in"] else "", "health": {"state": "healthy" if state["running"] else "stopped"}, "settings": {"native_providers": ["claude"]}})
+    end({"configured": state["signed_in"] or state.get("local", False), "mode": "connect" if state["signed_in"] else "local" if state.get("local") else "", "health": {"state": "healthy" if state["running"] else "stopped"}, "settings": {"native_providers": state.get("providers", ["claude"])}})
 if words[0] == "start":
     state["running"] = True; end({})
 if words[0] == "setup":
+    state["providers"] = flag("--native-providers").split(",")
     state["signed_in"] = state["running"] = state["can_sign_in"]; end({}, None if state["can_sign_in"] else "SIGN_IN")
 if key.startswith("agents onboard"):
     folder = flag("--folder"); found = next((a for a in state["agents"] if a["folder"] == folder), None)

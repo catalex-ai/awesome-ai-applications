@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 from . import __version__, install, service, settings
+from .catalex import CatalexError
 from .desk import Desk
 from .settings import Invalid
 from .store import Unavailable
@@ -36,6 +37,8 @@ def parser():
     connect = commands.add_parser("connect")
     connect.add_argument("what", choices=("google", "whatsapp"))
     connect.add_argument("--link-phone")
+    connect.add_argument("--new-key", action="store_true", help="google: use another key file")
+    connect.add_argument("--new-calendar", action="store_true", help="google: start with an empty calendar")
     for command in (setup, connect):
         for flag in ("--accept-risk", "--use-linked", "--move-own"):
             command.add_argument(flag, action="store_true")
@@ -112,7 +115,7 @@ def main(words=None):
             if step:
                 term.say(step(term, given))
             else:
-                term.say("Bookings are kept in Google Calendar." if install.connect_google(term) else "Nothing changed.")
+                term.say("Bookings are kept in Google Calendar." if install.connect_google(term, new_key=options.new_key, new_calendar=options.new_calendar) else "Nothing changed.")
         elif command == "status":
             checks = install.status()
             if options.json:
@@ -147,6 +150,9 @@ def main(words=None):
                 term.say("\n".join(lines) or "No bookings.")
         elif command == "uninstall":
             install.uninstall(term, given)
+    except CatalexError as problem:
+        term.say(f"CatalEx: {problem}\nSee what's wrong with: appointments status")
+        return 1
     except NeedsPerson as problem:
         term.say(f"\nWaiting for you: {problem}")
         return 3

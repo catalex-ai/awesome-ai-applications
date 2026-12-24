@@ -131,10 +131,10 @@ class Session:
     """One agent session. The role and person come from how CatalEx started the
     server, never from the model."""
 
-    def __init__(self, role, person=None, details=None, desk=None):
+    def __init__(self, role, person=None, details=None, desk=None, chat=True):
         if role not in ("owner", "customer"):
             raise ValueError("Unknown role")
-        self.role, self.person, self.desk = role, person, desk or Desk()
+        self.role, self.person, self.desk, self.chat = role, person, desk or Desk(), chat
         try:
             details = json.loads(details) if details else {}
         except ValueError:
@@ -167,7 +167,7 @@ class Session:
         if name == "who_was_told":
             return result
         from .notify import service_running, unreported_failures
-        failures = unreported_failures()
+        failures = unreported_failures() if self.chat else []  # the website lists them itself
         if failures:
             result = {"could_not_tell": failures} | result
         if result.get("being_told") and not service_running():

@@ -159,3 +159,21 @@ class NotifyTests(Case):
         self.assertEqual(len(self.desk.tell_first(asha)), 1)
         self.rounds()
         self.assertEqual(self.catalex.delegations, {})
+
+    def test_a_message_without_an_outcome_is_reported_and_stays_news(self):
+        booking = self.book(self.customer(), "2027-01-08T10:00")
+        for refuse, outcome in (({}, "delivered_to_agent"), ({"ct_asha": "DELEGATE_NOT_ALLOWED"}, "held")):
+            self.catalex.refuse, self.catalex.outcome, self.catalex.direct_outcome = refuse, {"status": outcome}, {"status": outcome}
+            self.desk.move([{"booking_id": booking, "start": f"2027-01-0{5 if refuse else 6}T10:00"}])
+            self.rounds(5)
+            self.assertEqual(notify.recent()[0]["result"], "being told now")
+            self.clock += timedelta(minutes=31)
+            self.rounds(3)
+            self.assertEqual(notify.unreported_failures(), ["Asha"])
+        self.assertEqual(len(self.desk.tell_first(self.customer())), 1)
+
+    def test_the_website_leaves_failures_for_the_chat(self):
+        from appointments.tools import Session
+        files.write(self.home / "data/outbox.json", [{"id": "1", "state": "failed", "name": "Asha", "sentences": [], "customer": "c", "states": {}}])
+        self.assertNotIn("could_not_tell", Session("owner", desk=self.desk, chat=False).call("show_bookings", {}))
+        self.assertEqual(Session("owner", desk=self.desk).call("show_bookings", {})["could_not_tell"], ["Asha"])

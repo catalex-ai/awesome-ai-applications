@@ -71,7 +71,8 @@ No Google? Choose to skip, and bookings are kept on your Mac.
 - Your Mac must be on and awake for the agents to answer.
 - WhatsApp only lets the agent write to people who have written to your number. If you book somebody who
   never has, your agent tells you to let them know yourself.
-- Customers can move or cancel until 12 hours before, book 14 days ahead, and hold 3 bookings a week.
+- Customers can move a booking until 12 hours before, book 14 days ahead, and hold 3 bookings a week.
+  Cancelling later than that counts as a missed booking.
   All of these are settings. None apply to you.
 - It's for booking. It isn't a medical record system, and it isn't built for health rules such as HIPAA.
 

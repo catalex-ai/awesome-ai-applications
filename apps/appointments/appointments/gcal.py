@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 from zoneinfo import ZoneInfo
 
 from . import files
-from .store import Conflict, Unavailable, moment
+from .store import Conflict, Unavailable, moment, same_booking
 
 API = "https://www.googleapis.com/calendar/v3"
 AUTH, TOKEN = "https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token"
@@ -32,6 +32,10 @@ FIELDS = ("kind", "status", "mode", "customer", "name", "phone", "title", "note"
 
 class SignInFailed(Exception):
     pass
+
+
+class CalendarHidden(Exception):
+    """This Google sign-in can't see the calendar that holds the bookings."""
 
 
 def keychain_save(value):
@@ -171,8 +175,10 @@ class GoogleStore:
         return f"/calendars/{quote(self.calendar, safe='')}/events{path}"
 
     def make_calendar(self, timezone):
-        """Use the calendar from an earlier setup when it is still there."""
-        if not self.calendar or not self._ask("GET", "/calendars/" + quote(self.calendar, safe="")):
+        """The calendar from an earlier setup, or a new one if there was none."""
+        if self.calendar and not self._ask("GET", "/calendars/" + quote(self.calendar, safe="")):
+            raise CalendarHidden
+        if not self.calendar:
             made = self._ask("POST", "/calendars", body={"summary": "Appointments", "timeZone": timezone})
             if not made:
                 raise Unavailable("Google didn't create the Appointments calendar.")
@@ -247,7 +253,7 @@ class GoogleStore:
         except Unavailable:
             # The answer was lost, not always the change: look before giving up.
             saved = self.get(booking["id"])
-            if not saved or saved["status"] != booking["status"] or moment(saved["start"]) != moment(booking["start"]):
+            if not saved or not same_booking(saved, booking):
                 raise
 
     def insert(self, booking):

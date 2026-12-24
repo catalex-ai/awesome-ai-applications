@@ -29,12 +29,16 @@ def _text(limit, required=False):
     return parse
 
 
+UNITS = {" minutes": {"m": 1, "min": 1, "minute": 1, "h": 60, "hr": 60, "hour": 60}, " hours": {"h": 1, "hr": 1, "hour": 1, "day": 24}, " days": {"day": 1, "week": 7}}
+
+
 def _number(low, high, unit=""):
     def parse(value):
-        found = re.fullmatch(r"\s*(\d{1,4})\s*[a-z]*\s*", str(value).lower())
-        if not found or not low <= int(found[1]) <= high:
+        found = re.fullmatch(r"\s*(\d{1,4})\s*([a-z]*)\s*", str(value).lower())
+        times = 1 if not found or not found[2] else UNITS.get(unit, {}).get(found[2].removesuffix("s"), 0)
+        if not found or not times or not low <= int(found[1]) * times <= high:
             raise Invalid(f"Use a whole number from {low} to {high}{unit}.")
-        return int(found[1])
+        return int(found[1]) * times
     return parse
 
 

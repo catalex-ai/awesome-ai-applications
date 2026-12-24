@@ -124,7 +124,8 @@ def step_sign_in(term, options):
     if state.get("configured") and not (term.interactive and term.yes("  CatalEx here isn't connected to CatalEx Cloud, which WhatsApp needs. Connect it?", True)):
         raise NeedsPerson("CatalEx on this Mac isn't connected to CatalEx Cloud, which WhatsApp needs. Ask first, then run: catalex setup --preset cloud --native-providers claude --start --no-launch")
     term.say("  Sign in to CatalEx with Google in the browser window that opens.")
-    catalex.interactive("setup", "--preset", "cloud", "--native-providers", "claude", "--start", "--no-launch")
+    providers = (state.get("settings") or {}).get("native_providers") or []
+    catalex.interactive("setup", "--preset", "cloud", "--native-providers", ",".join(sorted({"claude", *providers})), "--start", "--no-launch")
     if not catalex_ready(catalex_state()):
         raise SetupProblem("CatalEx isn't signed in yet.", "If it asked you to trust this Mac, do that on a device that's already signed in. Then run: appointments setup")
     return "CatalEx is signed in and running"
@@ -165,9 +166,12 @@ def step_business(term, options):
 
 # --- where bookings live
 
-def connect_google(term, client=None):
-    """Get a key if none is given, sign in, make the calendar, bring bookings over."""
+def connect_google(term, client=None, new_key=False, new_calendar=False):
+    """Get a key if none is given, sign in, make the calendar, bring bookings over.
+    Signing in again uses the same key: Google may hide the calendar from another."""
     downloaded = None
+    if client is None and not new_key and record().get("storage") == "google":
+        client = gcal.keychain_load()
     if client is None:
         since = time.time() - 5
         term.say("""
@@ -186,35 +190,44 @@ def connect_google(term, client=None):
     try:
         data = gcal.sign_in(client, say=term.say)
     except gcal.SignInFailed as problem:
-        term.say(f"  {problem} Trying once more, asking for full calendar access, in case Google refused the smaller permission.")
+        fix = "Run: appointments connect google   or: appointments setup --storage file"
+        term.say(f"  {problem}")
+        # Google shows such a refusal only in the browser, so only the person knows.
+        if not term.interactive or not term.yes("  Did Google's page show an error about access? I can ask for full calendar access instead."):
+            raise SetupProblem(str(problem), fix) from None
         try:
             data = gcal.sign_in(client, gcal.WIDE, say=term.say)
         except gcal.SignInFailed as again:
-            raise SetupProblem(str(again), "Run: appointments connect google   or: appointments setup --storage file") from None
-    use_google(data)
+            raise SetupProblem(str(again), fix) from None
+    use_google(data, new_calendar)
     if downloaded:
         downloaded.unlink(missing_ok=True)  # it's in the Keychain now
     return True
 
 
-def use_google(data):
+def use_google(data, new_calendar=False):
     """Switch to Google: recent and coming bookings come along, all or nothing."""
     from .desk import AHEAD, Desk
     from .store import Conflict, FileStore, Unavailable
     from datetime import timedelta
     try:
         with Desk().open() if record().get("storage") != "google" else Desk(FileStore()).open() as desk:
-            store = gcal.GoogleStore(data, record().get("calendar"))
+            store = gcal.GoogleStore(data, None if new_calendar else record().get("calendar"))
             calendar = store.make_calendar(desk.settings["timezone"])
             if record().get("storage") != "google":
                 for booking in FileStore().between(desk.now() - timedelta(days=7), desk.now() + AHEAD, cancelled=True):
                     try:
-                        store.insert(booking)
+                        store.insert(booking | {"status": "confirmed"} if booking["status"] == "cancelled" else booking)
                     except Conflict:
                         pass  # copied by an earlier try
+                    if booking["status"] == "cancelled":
+                        store.update(booking)  # Google may not take a new event that is already cancelled
             gcal.keychain_save(data)
             remember(storage="google", calendar=calendar, google_ends=data.get("ends"))
-    except Unavailable as problem:
+    except gcal.CalendarHidden:
+        raise SetupProblem("That Google account can't see the calendar your bookings are in, so nothing was changed.",
+                           "Choose the account you used before: appointments connect google   Or start with an empty calendar: appointments connect google --new-calendar") from None
+    except (Unavailable, Conflict) as problem:
         raise SetupProblem(str(problem), "Nothing was switched. Run: appointments connect google") from None
 
 
@@ -307,6 +320,15 @@ def _choose_number(term, links, options):
     return None
 
 
+def _new_account(owner):
+    whatsapp = lambda: [a["id"] for a in catalex.run("accounts", "list").get("accounts", []) if a.get("platform") == WHATSAPP]
+    before = whatsapp()
+    made = catalex.run("channels", "add", "--agent", owner, "--type", WHATSAPP, "--new", "--name", "Appointments")
+    account = made.get("account_id") or (made.get("account") or {}).get("id") or next((a for a in whatsapp() if a not in before), None) or made.get("id")
+    catalex.run("destinations", "setup", account, "--whatsapp_personal", "--action", "prepare", "--value", "risk_acknowledged=true", "--value", "agent_id=" + owner)
+    return account
+
+
 def step_whatsapp(term, options):
     ids, links = record(), linked_numbers()
     link = _choose_number(term, links, options)
@@ -320,11 +342,11 @@ def step_whatsapp(term, options):
             if not term.yes("  Link your WhatsApp number anyway?"):
                 raise SetupProblem("WhatsApp isn't linked.", "When you're ready, run: appointments connect whatsapp")
         try:
-            waiting = [a["id"] for a in catalex.run("accounts", "list").get("accounts", []) if a.get("platform") == WHATSAPP]
-            made = catalex.run("channels", "add", "--agent", ids["owner_agent"], "--type", WHATSAPP, "--new", "--name", "Appointments")
-            account = made.get("account_id") or (made.get("account") or {}).get("id") or next(
-                (a["id"] for a in catalex.run("accounts", "list").get("accounts", []) if a.get("platform") == WHATSAPP and a["id"] not in waiting), None) or made.get("id")
-            catalex.run("destinations", "setup", account, "--whatsapp_personal", "--action", "prepare", "--value", "risk_acknowledged=true", "--value", "agent_id=" + ids["owner_agent"])
+            # A number that lost its link is linked again, with everyone it answers.
+            account = next((a["id"] for a in catalex.run("accounts", "list").get("accounts", []) if a["id"] == ids.get("account")), None)
+            if not account:
+                account = _new_account(ids["owner_agent"])
+                remember(account=account)
         except CatalexError as problem:
             raise SetupProblem(f"CatalEx couldn't start the WhatsApp link: {problem}", "Run: appointments connect whatsapp") from None
         term.say("\n  On your phone: WhatsApp, Settings, Linked devices, Link a device. Then scan this code.\n")
@@ -334,7 +356,7 @@ def step_whatsapp(term, options):
         if not link:
             raise SetupProblem("WhatsApp isn't linked yet.", "Try again with: appointments connect whatsapp   No camera? Add --link-phone +YOURNUMBER for a code to type.")
     remember(account=link["id"], number=link["number"])
-    _own_number(term, options, link)
+    _own_number(term, options | {"was_number": ids.get("number")}, link)
     return f"WhatsApp {link['number']} is linked"
 
 
@@ -354,6 +376,10 @@ def _own_number(term, options, link):
             remember(own_number_from=holder["id"])
         elif not holder:
             catalex.run("accounts", "entries", "add", link["id"], "--agent", owner, own)
+        # Another number than before: the old one is a stranger's chat now.
+        before = options.get("was_number")
+        if before and before != own and (_holder(link, before) or {}).get("id") == owner:
+            catalex.run("accounts", "entries", "remove", link["id"], "--agent", owner, before)
     except CatalexError as problem:
         raise SetupProblem(f"CatalEx couldn't connect your own chat: {problem}", "Run: appointments connect whatsapp") from None
 
@@ -388,7 +414,13 @@ def set_test_number(value):
 
 
 def step_test_number(term, options):
-    if options.get("test_number") or not record().get("test_number"):
+    saved = record().get("test_number")
+    if saved and not options.get("test_number"):
+        try:
+            set_test_number(saved)  # also puts it back after WhatsApp was linked anew
+        except Invalid as problem:
+            raise SetupProblem(str(problem), "Run: appointments set test-number +NUMBER") from None
+    else:
         given = options.get("test_number")
         while True:
             value = given or term.ask("  Which other phone number will you test with, as a customer? (Return to skip)", "" if term.interactive else None,
@@ -441,21 +473,22 @@ def start(say=print):
             catalex.run("start", timeout=240)
         except CatalexError as problem:
             say(f"  CatalEx didn't start: {problem}. Run: catalex doctor --fix")
-    if ids.get("test_number"):
-        _answers(ids, "everyone")
     service.enable()
+    _answers(ids, "everyone")
 
 
 def stop():
     """Customers get no replies. CatalEx and other agents keep running."""
     ids = record()
-    if ids.get("account") and ids.get("customer_agent"):
-        _answers(ids, "owner")
     service.disable()
+    _answers(ids, "owner")
 
 
 def _answers(ids, who):
     try:
+        link = next((x for x in linked_numbers() if x["id"] == ids.get("account")), None)
+        if not link or not any(a["id"] == ids.get("customer_agent") for a in link["agents"]):
+            return  # nobody reaches the customer agent yet
         catalex.run("accounts", "agents", "settings", "set", ids["account"], "--agent", ids["customer_agent"], "answers=" + who)
     except CatalexError as problem:
         raise SetupProblem(f"CatalEx couldn't turn customer replies {'on' if who == 'everyone' else 'off'}: {problem}", "Run: appointments status") from None

@@ -101,6 +101,11 @@ class SetupTests(InstallCase):
             self.fresh("Sunrise Studio", "", "", "n")
         self.assertEqual(self.catalex["links"], [])
 
+    def test_other_ai_providers_stay_on(self):
+        self.put(providers=["codex"], local=True)
+        self.fresh("y", "Sunrise Studio", "", "", "y", "+15550100200")
+        self.assertIn("claude,codex", self.ran("setup")[0])
+
     def test_problems_name_one_fix(self):
         for change, words in [({"can_sign_in": False}, "trust this Mac"), ({"version": "0.1.40"}, "catalex update"), ({"fail": {"agents onboard": "PROVIDER_NOT_READY"}}, "appointments setup")]:
             with self.subTest(words=words):
@@ -177,6 +182,30 @@ class SharedNumberTests(InstallCase):
         install.start(lambda _: None)
         self.assertEqual(self.catalex["links"][0]["agents"][3]["answers"], "answers=everyone")
 
+    def test_linking_again_keeps_everyone(self):
+        self.fresh("Sunrise Studio", "", "", "y", "y", "+15550100200")
+        links = self.catalex["links"]
+        links[0]["linked"] = False
+        self.put(links=links)
+        install.step_whatsapp(Person("y"), {})
+        after = self.catalex["links"]
+        self.assertEqual((len(after), after[0]["linked"], after[0]["agents"][3]["entries"]), (1, True, ["+15550100200"]))
+        self.put(links=[])
+        install.step_whatsapp(Person("y"), {})
+        install.step_test_number(Person(), {})
+        self.assertEqual([a["entries"] for a in self.catalex["links"][0]["agents"]], [["+15550100000"], ["+15550100200"]])
+
+    def test_stop_and_start_without_a_test_number(self):
+        self.fresh("Sunrise Studio", "", "", "y", "y", "")
+        install.stop()
+        self.assertFalse((self.home / "LaunchAgents/co.catalex.appointments.plist").exists())
+        links = self.catalex["links"]
+        links[0]["agents"].append({"id": "agent2", "entries": ["+91*"]})
+        self.put(links=links)
+        install.stop()
+        install.start(lambda _: None)
+        self.assertEqual(self.catalex["links"][0]["agents"][-1]["answers"], "answers=everyone")
+
     def test_status_names_a_fix_for_every_problem(self):
         self.fresh("Sunrise Studio", "", "", "y", "y", "+15550100200")
         self.assertEqual([c["what"] for c in install.status() if not c["ok"]], [])
@@ -186,6 +215,16 @@ class SharedNumberTests(InstallCase):
 
 
 class GoogleSwitchTests(InstallCase):
+    def test_another_google_account_changes_nothing(self):
+        from appointments import gcal
+        self.fresh()
+        install.remember(storage="google", calendar="old")
+        with patch.object(gcal.GoogleStore, "make_calendar", side_effect=gcal.CalendarHidden), patch.object(gcal, "keychain_save") as saved:
+            with self.assertRaisesRegex(install.SetupProblem, "can't see the calendar"):
+                install.use_google({"refresh_token": "r"})
+        saved.assert_not_called()
+        self.assertEqual(install.record()["calendar"], "old")
+
     def test_bookings_come_along_once(self):
         from appointments import gcal
         from appointments.store import FileStore

@@ -23,6 +23,13 @@ class Unavailable(Exception):
     """The appointment book can't be reached."""
 
 
+def same_booking(a, b):
+    """The same in everything that is saved, however the times are written."""
+    words = ("status", "mode", "customer", "name", "phone", "title", "note")
+    return (all(str(a.get(k) or "") == str(b.get(k) or "") for k in words) and bool(a.get("late")) == bool(b.get("late"))
+            and all(moment(a[k]) == moment(b[k]) for k in ("start", "end")))
+
+
 class FileStore:
     where = "this computer"
 

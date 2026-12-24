@@ -1,3 +1,4 @@
+from appointments import files
 from datetime import timedelta
 
 from appointments import settings
@@ -151,3 +152,77 @@ class OwnerTests(Case):
         self.assertTrue(self.desk.move_day("2027-01-05", "2027-01-06")["done"])
         starts = [b["start"][11:16] for b in self.desk.bookings("2027-01-06")["bookings"]]
         self.assertEqual(starts, ["09:00", "09:05"])
+
+
+class ReviewedCases(Case):
+    """Each of these went wrong once."""
+
+    def start(self, booking):
+        return next(b for b in self.desk.bookings("2027-01-04", "2027-01-20", cancelled=True)["bookings"] if b["booking_id"] == booking)
+
+    def test_a_long_booking_keeps_its_length_when_the_customer_moves_it(self):
+        asha = self.customer()
+        booking = self.desk.create("Asha", "2027-01-06T10:00", phone="+15550100001", minutes=120)["bookings"][0]["booking_id"]
+        offer = self.desk.propose(asha, "move", "2027-01-07T10:00", booking)
+        self.assertTrue(self.desk.confirm(asha, offer["proposal_id"])["done"])
+        self.assertEqual(self.start(booking)["end"][11:16], "12:00")
+        ben = self.customer("ct_ben", "+15550100002", "Ben")
+        self.assertNotIn("proposal_id", self.desk.propose(ben, "book", "2027-01-07T10:30"))
+        self.assertNotIn("proposal_id", self.desk.propose(asha, "move", "2027-01-07T16:00", booking), "it would end after closing")
+
+    def test_a_refused_edit_changes_nothing(self):
+        asha, ben = self.customer(), self.customer("ct_ben", "+15550100002", "Ben")
+        booking = self.book(asha, "2027-01-06T10:00")
+        self.book(ben, "2027-01-06T10:30")
+        self.assertFalse(self.desk.edit(booking, phone="+15550100002", minutes=60)["done"])
+        self.assertEqual(self.desk.move([{"booking_id": booking, "start": "2027-01-07T10:00"}])["being_told"], ["Asha"])
+
+    def test_undo_leaves_what_the_customer_changed_since(self):
+        asha = self.customer()
+        booking = self.book(asha, "2027-01-06T10:00")
+        self.desk.move([{"booking_id": booking, "start": "2027-01-07T10:00"}])
+        offer = self.desk.propose(asha, "cancel", None, booking)
+        self.desk.confirm(asha, offer["proposal_id"])
+        self.assertFalse(self.desk.undo()["done"])
+        self.assertEqual(self.start(booking)["status"], "cancelled")
+        self.assertEqual(self.desk.tell_first(asha), [])
+
+    def test_giving_a_booking_away_tells_both_people(self):
+        asha, ben = self.customer(), self.customer("ct_ben", "+15550100002", "Ben")
+        booking = self.book(asha, "2027-01-06T10:00")
+        self.assertEqual(self.desk.edit(booking, phone="+15550100002")["being_told"], ["Asha", "Ben"])
+        self.assertIn("cancelled", self.desk.tell_first(asha)[0])
+        self.assertIn("new appointment", self.desk.tell_first(ben)[0])
+        self.assertTrue(self.desk.undo()["done"])
+        self.assertIn("back on", self.desk.tell_first(asha)[0])
+        self.assertIn("cancelled", self.desk.tell_first(ben)[0])
+        self.assertEqual([b["name"] for b in self.desk.bookings("2027-01-06")["bookings"]], ["Asha"])
+
+    def test_a_day_takes_exactly_its_limit(self):
+        self.set(mode="times")
+        for n in range(2):
+            self.desk.create(f"T{n}", f"2027-01-06T1{n}:00")
+        self.set(mode="per-day", per_day=120, hours="9:00-17:00")
+        for n in range(118):
+            person = self.customer(f"ct_{n}", f"+1555010{n:04d}", f"P{n}")
+            self.assertIn("proposal_id", offer := self.desk.propose(person, "book", "2027-01-06"), n)
+            self.desk.confirm(person, offer["proposal_id"])
+        self.assertNotIn("proposal_id", self.desk.propose(self.customer("ct_x", "+15550109999", "X"), "book", "2027-01-06"))
+
+    def test_a_day_booking_can_be_changed_until_closing(self):
+        self.set(mode="per-day")
+        asha = self.customer()
+        self.clock = self.clock.replace(hour=16, minute=56)
+        booking = self.book(asha, "2027-01-04")
+        self.assertIn("proposal_id", self.desk.propose(asha, "cancel", None, booking))
+
+    def test_the_same_day_written_in_another_timezone_is_no_news(self):
+        self.set(mode="per-day")
+        booking = self.book(self.customer(), "2027-01-06")
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        saved = files.read(self.home / "data/bookings.json", {})
+        for key in ("start", "end"):
+            saved[booking][key] = datetime.fromisoformat(saved[booking][key]).astimezone(ZoneInfo("America/New_York")).isoformat()
+        files.write(self.home / "data/bookings.json", saved)
+        self.assertEqual(self.desk.tell_first(self.customer()), [])

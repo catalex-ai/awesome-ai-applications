@@ -156,10 +156,73 @@ class CalendarTests(GoogleCase):
         for ident in FakeGoogle.events:
             self.assertRegex(ident, r"^[a-v0-9]{5,1024}$")
 
-    def test_a_calendar_is_reused_or_made(self):
-        for before in ("cal@group", "gone@group", None):
-            self.store.calendar = before
-            self.assertEqual(self.store.make_calendar("Asia/Kolkata"), "cal@group")
+    def test_a_calendar_is_made_once_and_never_swapped(self):
+        self.store.calendar = None
+        self.assertEqual(self.store.make_calendar("Asia/Kolkata"), "cal@group")
+        self.assertEqual(self.store.make_calendar("Asia/Kolkata"), "cal@group")
+        self.store.calendar = "of-another-account"
+        with self.assertRaises(gcal.CalendarHidden):
+            self.store.make_calendar("Asia/Kolkata")
+
+    def test_an_edit_that_got_lost_is_not_called_saved(self):
+        desk = self.google_desk()
+        booking = desk.create("Asha", "2027-01-05T10:00")["bookings"][0]["booking_id"]
+        with patch.object(self.store, "_ask", self.lost_once(self.store._ask)), self.assertRaises(Unavailable):
+            desk.edit(booking, minutes=120, title="Colour")
+        self.assertEqual(self.store.get(booking)["title"], "")
+
+    def test_a_sign_in_ending_midway_says_what_was_saved(self):
+        desk = self.google_desk()
+        for hour in range(10, 14):
+            desk.create(f"P{hour}", f"2027-01-05T{hour}:00")
+        ask, writes = self.store._ask, []
+
+        def ends(method, path, *a, **k):
+            if method == "PATCH":
+                writes.append(path)
+            if len(writes) > 2:
+                raise Unavailable("The Google sign-in has ended.")
+            return ask(method, path, *a, **k)
+
+        with patch.object(self.store, "_ask", ends):
+            result = desk.move_day("2027-01-05", "2027-01-06")
+        self.assertEqual((result["done"], [b["name"] for b in result["bookings"]], [f["name"] for f in result["failed"]]), (False, ["P10", "P11"], ["P12", "P13"]))
+        again = desk.move_day("2027-01-05", "2027-01-06")
+        self.assertTrue(again["done"])
+        desk.undo()
+        desk.undo()
+        self.assertEqual(len(desk.bookings("2027-01-05")["bookings"]), 4)
+
+    def test_a_confirm_whose_answer_got_lost_is_still_followed(self):
+        desk = self.google_desk()
+        asha = self.customer()
+        offer = desk.propose(asha, "book", "2027-01-05T10:00")
+        get, calls = self.store.get, []
+
+        def lost(ident):
+            calls.append(ident)
+            if len(calls) == 2:
+                raise Unavailable("down")
+            return get(ident)
+
+        with patch.object(self.store, "get", lost), self.assertRaises(Unavailable):
+            desk.confirm(asha, offer["proposal_id"])
+        again = desk.confirm(asha, offer["proposal_id"])
+        self.assertTrue(again["done"])
+        self.assertEqual(desk.move([{"booking_id": again["booking"]["booking_id"], "start": "2027-01-06T10:00"}])["being_told"], ["Asha"])
+
+    def google_desk(self):
+        from appointments.desk import Desk
+        self.desk = Desk(self.store, now=lambda: self.clock)
+        return self.desk
+
+    @staticmethod
+    def lost_once(ask):
+        def run(method, path, *a, **k):
+            if method == "PATCH":
+                raise Unavailable("down")
+            return ask(method, path, *a, **k)
+        return run
 
     def browse(self, change=lambda q: q):
         def open_page(address):

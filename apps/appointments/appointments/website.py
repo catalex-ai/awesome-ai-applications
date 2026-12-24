@@ -94,7 +94,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def act(body):
     if body.get("tool") not in OWNER:
         raise Invalid("There's no such action.")
-    return Session("owner").call(body["tool"], body.get("arguments") or {})
+    return Session("owner", chat=False).call(body["tool"], body.get("arguments") or {})
 
 
 def week(first):

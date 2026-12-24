@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from . import catalex, files
 from .catalex import CatalexError
-from .desk import AHEAD, state
+from .desk import AHEAD
 from .store import moment
 
 SETTLE = 10            # seconds a change must stand still, so a quick correction is one message
@@ -78,7 +78,7 @@ class Notifier:
             items = [i for i in items if i["state"] != "waiting" or i["customer"] in changes]
             for customer, found in changes.items():
                 found.sort(key=lambda x: moment(x[0]["start"]))
-                states = {b["id"]: state(b) for b, _ in found}
+                states = {b["id"]: desk.state(b) for b, _ in found}
                 last = next((i for i in reversed(items) if i["customer"] == customer), None)
                 if last and last["states"] == states and last["state"] != "told":
                     continue
@@ -107,7 +107,8 @@ class Notifier:
                 return
         if item["state"] in ("sending", "direct"):
             self._send(item, now)
-        if item["state"] in ("sent", "direct_sent"):
+        if item["state"] in ("sent", "direct_sent") and now >= item.get("next", 0):
+            self._save(item, next=now + (2 if now - item["started"] < 120 else 30))
             self._follow(item, now)
 
     def _claim(self, item):
@@ -116,7 +117,7 @@ class Notifier:
             known, fresh = desk.known(), {}
             for booking_id, told in item["states"].items():
                 booking = desk.store.get(booking_id)
-                if booking and state(booking) == told and desk.news(booking, known):
+                if booking and desk.state(booking) == told and desk.news(booking, known):
                     fresh[booking_id] = told
             if fresh != item["states"]:
                 with files.lock(files.data_dir() / ".outbox.lock"):
@@ -165,16 +166,14 @@ class Notifier:
                         self._save(item, state="told")
                     else:
                         self._save(item, state="direct", why=seen.get("code") or status)
-                elif now - item["started"] > GIVE_UP:
-                    # It may still arrive, so a second message could repeat it.
-                    self._fail(item, "NO_OUTCOME", heard=True)
             elif item.get("message"):
                 self._direct_result(item, self.run("messages", "status", "--agent", ids["customer_agent"], item["message"]))
         except CatalexError as problem:
             if item["state"] == "direct_sent" and problem.data and problem.data.get("status") in ("failed", "refused"):
                 self._fail(item, problem.code)
-            elif now - item["started"] > GIVE_UP:
-                self._fail(item, problem.code, heard=True)
+        if item["state"] in ACTIVE and now - item["started"] > GIVE_UP:
+            # It may still arrive. Hearing it twice is better than never.
+            self._fail(item, "NO_OUTCOME")
 
     def _direct_result(self, item, seen):
         if seen.get("status") == "delivered":
@@ -182,10 +181,9 @@ class Notifier:
         elif seen.get("status") in ("failed", "refused"):
             self._fail(item, seen.get("code") or seen["status"])
 
-    def _fail(self, item, why, heard=False):
+    def _fail(self, item, why):
         """Not told: the change is news again when they next write."""
-        if not heard:
-            with self.desk.open() as desk:
-                known = desk.known()
-                desk.set_known({b: item["was"][b] for b, told in item["states"].items() if known.get(b) == told})
+        with self.desk.open() as desk:
+            known = desk.known()
+            desk.set_known({b: item["was"][b] for b, told in item["states"].items() if known.get(b) == told})
         self._save(item, state="failed", why=why)
