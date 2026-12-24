@@ -43,9 +43,9 @@ every message it will ever start by itself. Nothing is sent until you approve th
 
 ## How it was tested
 
-Automatic tests cover all of the rules above, two answers at the same moment, tampering with the log, and the whole Slack conversation against a stand-in for Slack. In a
-live chat in the CatalEx app, the owner's setup worked: currency, people, rules and approving the wording. Asking and deciding have only been tested automatically
-so far. Real delivery to WhatsApp and Slack has not been tried.
+Automatic tests cover all of the rules above, two answers at the same moment, tampering with the log, and the whole Slack conversation against a stand-in for Slack. The
+owner's setup was tried in the CatalEx app. A whole request and decision, a stranger claiming to be the approver, approving one's own request, instructions hidden in a request, the
+reminder, and a request by Slack message (with a stand-in for Slack) were tried with Claude Code directly, with made-up people. Real delivery to WhatsApp and Slack has not been tried.
 
 ## Where it works
 

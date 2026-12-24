@@ -145,6 +145,8 @@ class PrivacyTest(Party):
 
     def test_words_keep_events_apart(self):
         first, second = self.party(), self.party("Quiet dinner", need_word=True)
+        self.assertIn("only needed when several", self.ok("headcount", number=first))
+        self.assertIn("guests need it", self.ok("headcount", number=second))
         word = store.one("SELECT word FROM events WHERE id=?", second)["word"]
         with self.as_("ct_bo"):
             self.assertIn("Garden party", self.ok("invitation"))

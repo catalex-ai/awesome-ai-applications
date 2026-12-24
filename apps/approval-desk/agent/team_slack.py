@@ -31,8 +31,8 @@ def send_waiting():
         state, channel, ts = "sent", None, None
         try:
             channel, ts = slack.post(row["address"], html.escape(row["text"], quote=False))
-        except Refused:
-            state = "failed"
+        except Refused as problem:  # no answer at all: Slack may have it, so it stays "sending" and the owner sees it
+            state = "sending" if getattr(problem, "status", 1) == 0 else "failed"
         with store.change() as db:
             db.execute("UPDATE outbox SET state=?, channel=?, ts=?, read_to=? WHERE id=?", (state, channel, ts, ts, row["id"]))
 

@@ -62,7 +62,7 @@ def who_is_coming(number: int = 0) -> str:
 
 @tool
 def ask_host(question: str, number: int = 0) -> str:
-    """Pass a guest's question to the host when the invitation doesn't answer it. Ask the guest first."""
+    """Pass a guest's question to the host when the invitation doesn't answer it. Ask the guest first. question: in the guest's own words, because it is quoted back to them."""
     e, ref = invited(number), people.here()
     if not question.strip() or len(question) > 500:
         raise Refused("Keep the question under 500 characters.")
@@ -127,7 +127,7 @@ def checked(v):
 
 def about(e):
     return (f"Event {e['id']}: {e['title']}, {e['state']}\n{when(e)}\n{e['place']}\n{e['details'] or 'No details yet.'}\nPlaces: {e['places'] or 'no limit'}. Plus-ones: {e['plus_ones']}. Answer by: {e['answer_by'] or 'no date'}."
-            f"\nGuests {'can' if e['show_names'] else 'cannot'} see who is coming. Invitation word: {e['word']}{' (needed)' if e['need_word'] else ''}.")
+            f"\nGuests {'can' if e['show_names'] else 'cannot'} see who is coming. Invitation word: {e['word']}{' (guests need it to see the event)' if e['need_word'] else ' (only needed when several events are open)'}.")
 
 
 def opening(e):

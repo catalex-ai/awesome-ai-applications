@@ -15,7 +15,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / "apps/approval-desk/agent")]
-from kit import clock, mcp, people, slack, store  # noqa: E402
+from kit import clock, mcp, people, slack, store, web  # noqa: E402
 import book  # noqa: E402
 import server  # noqa: E402,F401
 import team_slack  # noqa: E402
@@ -316,7 +316,7 @@ class SlackTest(Desk):
                 return {"channel": {"id": fields["users"].replace("U", "D")}}
             if method == "chat.postMessage":
                 if self.broken:
-                    raise mcp.Refused("no")
+                    raise self.broken
                 self.clock += 1
                 ts = f"{self.clock:.6f}"
                 self.sent.append((fields["channel"], fields["text"]))
@@ -324,7 +324,7 @@ class SlackTest(Desk):
                 return {"channel": fields["channel"], "ts": ts}
             source = self.rooms[fields["channel"]] if method == "conversations.history" else self.threads.get(fields["ts"], [])
             return {"messages": [m for m in source if float(m["ts"]) > float(fields.get("oldest") or 0)]}
-        self.broken = False
+        self.broken = None
         patch = mock.patch.object(slack, "call", call)
         patch.start()
         self.addCleanup(patch.stop)
@@ -385,11 +385,16 @@ class SlackTest(Desk):
         with mock.patch.object(team_slack.time, "localtime", lambda *_: time.struct_time((2027, 1, 4, 10, 0, 0, 0, 4, 0))):
             self.ok("read_slack"), self.ok("read_slack")
         self.assertEqual(sum("Still waiting" in t for _, t in self.sent), 1)
-        self.broken = True
+        self.broken = web.Failed("no", 200)
         with store.change() as db:
             book.queue(db, 1, None, "slack", "U1", "lost")
         team_slack.send_waiting()
         self.assertIn("Slack refused it", self.ok("all_requests"))
+        self.broken = web.Failed("no answer")
+        with store.change() as db:
+            book.queue(db, 1, None, "slack", "U1", "unsure")
+        team_slack.send_waiting(), team_slack.send_waiting()
+        self.assertIn("may or may not", self.ok("all_requests"))
 
     def test_the_hourly_check_is_planned_once(self):
         self.ok("watch_slack", first_hour=9, last_hour=11), self.ok("watch_slack", first_hour=9, last_hour=10)

@@ -35,8 +35,9 @@ Then tell it about the event. It shows you the invitation to share. Guests can a
 
 ## How it was tested
 
-Automatic tests cover sixteen guests answering at the same moment for five places, the waiting list, privacy between chats, approvals, reminders and sending limits. In a
-live chat in the CatalEx app, setting up and opening an event worked. Guests' chats have only been tested automatically so far. Real delivery to WhatsApp has not been tried.
+Automatic tests cover sixteen guests answering at the same moment for five places, the waiting list, privacy between chats, approvals, reminders and sending limits. Setting
+up and opening an event was tried in the CatalEx app. RSVPs, the waiting list, a guest claiming to be the host, a question to the host, a change of time and a reminder were tried with
+Claude Code directly, with made-up guests. Real delivery to WhatsApp has not been tried.
 
 ## Where it works
 

@@ -49,9 +49,9 @@ mean. Metrics Desk stays connected to a live database, keeps your definitions, c
 
 ## How it was tested
 
-Automatic tests cover the query checks, hidden columns, dates, reports, alerts and who may ask, on SQLite and on a real local PostgreSQL 16. In a
-live chat in the CatalEx app, with a made-up shop, choosing tables, defining a metric, comparing two months and splitting by region worked. Reports, alerts and
-letting a second person in have only been tested automatically so far. Delivery to WhatsApp, Slack and Google Chat has not been tried.
+Automatic tests cover the query checks, hidden columns, dates, reports, alerts and who may ask, on SQLite and on a real local PostgreSQL 16. Choosing
+tables, defining a metric, comparing months and splitting by region were tried in the CatalEx app, with a made-up shop. A blocked table, a hidden email, a second
+person with a code, a stranger, a report and an alert were tried with Claude Code directly. Delivery to WhatsApp, Slack and Google Chat has not been tried.
 
 ## Where it works
 
