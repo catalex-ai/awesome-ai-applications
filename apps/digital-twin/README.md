@@ -117,7 +117,8 @@ Once a persona has some facts and you like how the twin answers, tell Claude Cod
 > Read SKILL.md and connect my twin.
 
 It asks where, and who will be there. Each audience gets its own twin, locked to one persona: Personal for
-friends on WhatsApp, Professional for colleagues on Slack. The Twin Manager is never connected, because it can read
+friends on WhatsApp, Professional for colleagues through a web link.
+On Slack and Google Chat a twin answers only you, the person who connected it. The Twin Manager is never connected, because it can read
 everything. [The connection guide](../../CONNECT.md) compares the platforms.
 
 The brain stays on your Mac. The messages people send and the twin's replies go through CatalEx Cloud.

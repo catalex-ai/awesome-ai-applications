@@ -28,22 +28,23 @@ a real reply, then asks where you want to use it.
 
 ## Where it works
 
-Best on **Slack**: the numbers land in the thread where someone asked for them. It also works on every other platform in
+Best on **Slack**: you tag it in a thread, and the numbers land there for everyone to read.
+There it answers only you, the person who connected it. For several people, use WhatsApp or a web link. All platforms are in
 [the connection guide](../../CONNECT.md): WhatsApp, Slack, Google Chat, a web link and the CatalEx app.
 
 Your Mac needs to be on for it to answer.
 
 ## What it can touch
 
-- Reads CSV and TSV files you send, or that you put in its `data` folder.
-- Runs only its own read-only query script. No internet.
+- Reads CSV and TSV files you send, or that you put in its `files` folder.
+- Runs only its own read-only queries. No internet.
 - Nothing else. Anything not listed is refused, and your own connected accounts, such as Gmail, aren't loaded.
 - The agent runs on your Mac through your Claude account. CatalEx Cloud carries the messages.
 
 ## Limits
 
 - Excel files need exporting as CSV first.
-- Everyone who can message it can ask about files in `data`, and attachments are kept in its folder.
+- Everyone who can message it can ask about files in `files`. A file sent in one chat can't be opened from another.
 
 ## Make it yours
 

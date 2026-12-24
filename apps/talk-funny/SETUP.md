@@ -18,8 +18,8 @@ part of the setup.) Use plain words, one question at a time, and keep commands a
 3. **Ask: "Do you want to connect it to a platform?"** List them all, best one first:
    - **WhatsApp (recommended):** it works in the group chats you choose. Quote a message, tag yourself, say "roast this".
      Replies come from their own number. One code to scan. Experimental.
-   - **Slack:** the team tags it in a channel.
-   - **Google Chat:** the same, for teams on Google Workspace.
+   - **Slack:** they message it or tag it in a channel. It answers only them, the person who connected it.
+   - **Google Chat:** the same, on Google Workspace, and only for them.
    - **Web link:** anyone with the link can trade jokes with it in a browser.
    - **Only the CatalEx app for now:** just them.
 4. **Connect it** by following https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/CONNECT.md.

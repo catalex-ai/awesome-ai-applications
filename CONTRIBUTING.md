@@ -2,7 +2,8 @@
 
 Each app is a standalone folder in `apps/<app-name>/`. Everything it needs lives there: code,
 setup, docs, tests and evals. Nothing in one app imports from another. The only shared pieces are
-`connect.sh` and `CONNECT.md`, which put an app on CatalEx.
+`connect.sh` and `CONNECT.md`, which put an app on CatalEx, and [`kit/`](kit/README.md), which `connect.sh` copies
+into agents that need storage, a schedule, Slack or Google.
 
 A new app needs:
 
@@ -10,7 +11,8 @@ A new app needs:
 - a `SKILL.md` when Claude Code or Codex can set it up;
 - synthetic examples, and tests and evals where they apply;
 - its integrations, permissions and limits, written down;
-- a row in the front page table, and nothing more there: details belong in the app's own README.
+- a row in the front page table: two or three lines on what it is, what it does for someone and how they use it.
+  Everything else belongs in the app's own README.
 
 To make it connectable, add an `agent/` folder:
 

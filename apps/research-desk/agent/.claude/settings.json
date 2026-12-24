@@ -7,7 +7,9 @@
     ],
     "deny": [
       "Edit(./CLAUDE.md)",
-      "Edit(./.claude/**)"
+      "Edit(./.claude/**)",
+      "Glob",
+      "Grep"
     ]
   }
 }

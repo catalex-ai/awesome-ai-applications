@@ -21,9 +21,9 @@ You do the setup. Use plain words, one question at a time, and keep commands and
    In a copy of the repository, run `./connect.sh data-analyst --allow` instead. It ends with a real reply from the agent,
    its ID, and exit code 3, which means it's waiting for the next answer. Show them the reply.
 3. **Ask: "Do you want to connect it to a platform?"** List them all, best one first:
-   - **Slack (recommended):** the numbers land in the thread where someone asked for them.
+   - **Slack (recommended):** you tag it in a thread, and the numbers land there for everyone to read. It answers only the person who connected it.
    - **WhatsApp:** people message their own number and it answers there. One code to scan. Experimental.
-   - **Google Chat:** the same, for teams on Google Workspace.
+   - **Google Chat:** the same, on Google Workspace, and only for them.
    - **Web link:** anyone with the link chats with it in a browser, with nothing to install.
    - **Only the CatalEx app for now:** just them.
 4. **Connect it** by following https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/CONNECT.md.

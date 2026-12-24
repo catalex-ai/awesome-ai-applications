@@ -57,7 +57,7 @@ case "$platform" in ""|whatsapp|slack|googlechat|share|app) ;; *) fail "Platform
 command -v claude >/dev/null 2>&1 || fail "Install Claude Code first: https://claude.com/claude-code. Then run this again."
 
 # 1. Find the app and what it needs.
-needs="use the tools you named" try="In one line, what can you do?" recommended=app needs_repo=no model=""
+needs="use the tools you named" try="In one line, what can you do?" recommended=app needs_repo=no model="" kit=no clock=no
 if [ -n "$app" ]; then
   case "$app" in *[!a-z0-9-]*) fail "App names look like trip-planner." ;; esac
   here=$(cd "$(dirname "$0")" 2>/dev/null && pwd -P || pwd -P)
@@ -72,7 +72,7 @@ if [ -n "$app" ]; then
   conf() { sed -n "s/^$1=//p" "$package/agent/app.conf"; }
   [ -n "$name" ] || name=$(conf NAME)
   tools=$(conf TOOLS); terminal=$(conf TERMINAL); needs=$(conf NEEDS); try=$(conf TRY)
-  recommended=$(conf PLATFORM); needs_repo=$(conf REPO); model=$(conf MODEL)
+  recommended=$(conf PLATFORM); needs_repo=$(conf REPO); model=$(conf MODEL); kit=$(conf KIT); clock=$(conf CLOCK)
   folder="${to:-$HOME/catalex-agents/$app}"
   if [ "$needs_repo" = yes ]; then
     [ -n "$repo" ] || [ -f "$folder/repo.json" ] || waiting "which git repository should $name work on? Run this again with --repo /path/to/it."
@@ -101,6 +101,9 @@ if [ -n "$app" ]; then
     cp -R "$package/agent/." "$folder/"
     rm -f "$folder/app.conf"
     [ ! -f "$package/agent/include" ] || { while IFS= read -r file; do cp "$package/$file" "$folder/"; done <"$package/agent/include"; rm -f "$folder/include"; }
+  fi
+  if [ "$kit" = yes ] && { [ ! -d "$folder/kit" ] || [ "$update" = yes ]; }; then
+    rm -rf "$folder/kit"; cp -R "$here/kit" "$folder/kit"
   fi
   if [ -n "$repo" ]; then
     python3 "$folder/repo.py" setup "$repo" "$test_command" || fail "Couldn't set up the repository."
@@ -140,10 +143,22 @@ catalex agents tools --agent "$agent" "$@" --json >"$tmp/tools" 2>&1 || { cat "$
 
 [ -z "$model" ] || catalex agents edit "$agent" --model "$model" >/dev/null 2>&1 || say "Note: $model isn't available here, so it uses your default model."
 
+if [ "$kit" = yes ]; then
+  mkdir -p "$folder/data"; chmod 700 "$folder/data"
+  printf '{"id":"%s","channel":"%s"}\n' "$agent" "$channel" >"$folder/data/agent.json"
+fi
+if [ "$clock" = yes ]; then
+  catalex agents edit "$agent" --proactive-send on >/dev/null || fail "CatalEx couldn't let $name send reminders."
+  python3 "$folder/kit/clock.py" install || fail "The scheduler for reminders didn't start."
+fi
+
+# CatalEx ignores the alarm signal, so end it from outside when time is up.
+limited() { perl -e '$t = shift; $p = fork // die; if (!$p) { exec @ARGV; exit 127 } $SIG{ALRM} = sub { kill "TERM", $p; sleep 2; kill "KILL", $p }; alarm $t; waitpid $p, 0; exit($? & 127 ? 124 : $? >> 8)' "$@"; }
+
 # 6. One real reply.
 say "Checking that it answers..."
 catalex chats create --channel "$channel" --name "Setup check" --json >"$tmp/chat"
-printf '%s\n' "$try" | perl -e 'alarm 120; exec @ARGV' catalex chats send "$(field "$tmp/chat" data.id)" --wait >"$tmp/reply" 2>&1 || true
+printf '%s\n' "$try" | limited "${CONNECT_WAIT:-120}" catalex chats send "$(field "$tmp/chat" data.id)" --wait >"$tmp/reply" 2>&1 || true
 grep -q '^Reply message:' "$tmp/reply" || { tail -5 "$tmp/reply" >&2; fail "$name was added but didn't answer. Run: catalex doctor"; }
 say ""
 say "You:   $try"
@@ -152,6 +167,13 @@ say ""
 say "$name is ready in the CatalEx app."
 say "Agent ID: $agent"
 say "Folder: $folder"
+if [ "$kit" = yes ]; then
+  say "Owner code: $(python3 "$folder/kit/clock.py" owner-code)"
+  say "Send it to $name once, from your own chat with it, so it knows you're the owner. Keep it private."
+  say "For another chat later, get a new code: python3 $folder/kit/clock.py owner-code"
+  [ ! -f "$folder/slack.json" ] || say "To work with your team on Slack: python3 $folder/kit/slack.py setup"
+  [ ! -f "$folder/google.json" ] || say "To connect Google: python3 $folder/kit/google.py setup KEY.json"
+fi
 
 # 7. Where people reach it.
 mark() { [ "$recommended" = "$1" ] && printf ' (recommended)' || true; }
@@ -159,8 +181,8 @@ if [ -z "$platform" ]; then
   say ""
   say "Do you want to connect it to a platform?"
   say "  1. WhatsApp$(mark whatsapp): your own number answers. You scan one code. Experimental."
-  say "  2. Slack$(mark slack): your team messages it or tags it in a channel."
-  say "  3. Google Chat$(mark googlechat): the same, for Google Workspace teams."
+  say "  2. Slack$(mark slack): you message it or tag it in a channel. It answers only you."
+  say "  3. Google Chat$(mark googlechat): the same, on Google Workspace. It answers only you."
   say "  4. Web link$(mark share): anyone with the link can chat with it in a browser."
   say "  5. Only the CatalEx app$(mark app): just you."
   can_ask || waiting "which one? Follow $GUIDE for the one they pick."

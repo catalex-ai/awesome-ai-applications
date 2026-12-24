@@ -21,7 +21,7 @@ case "$*" in
   "accounts list"*) echo '{"data":{"accounts":[]}}' ;;
   "agents onboard"*) echo '{"state":"onboarded","data":{"agent":{"id":"AG1","native_chat_channel":"CH1"}}}' ;;
   "chats create"*) echo '{"data":{"id":"CHAT1"}}' ;;
-  "chats send"*) cat >/dev/null; [ -n "${SILENT:-}" ] || printf 'Reply message: Hello.\nTurn completed\n' ;;
+  "chats send"*) cat >/dev/null; [ -z "${HANG:-}" ] || { trap '' ALRM; exec perl -e '$SIG{ALRM} = "IGNORE"; sleep 30'; }; [ -n "${SILENT:-}" ] || printf 'Reply message: Hello.\nTurn completed\n' ;;
   "channels add"*share_link*) echo 'Shared link: https://example.test/a/1' ;;
   "channels add"*) echo '  catalex destinations setup ACC1 --whatsapp_personal' >&2 ;;
 esac
@@ -51,9 +51,16 @@ class AppFilesTest(unittest.TestCase):
         for app in APPS:
             with self.subTest(app.name):
                 rules = json.loads((app / "agent/.claude/settings.json").read_text())["permissions"]
+                if conf(app).get("KIT") == "yes":  # everyone's records are in data/, so only the app's own code may open it
+                    self.assertTrue({"Read", "Read(./data/**)"} & set(rules["deny"]))
                 self.assertTrue({"Edit(./CLAUDE.md)", "Edit(./.claude/**)"} <= set(rules["deny"]) or "Edit" in rules["deny"])
+                if conf(app).get("REPO") != "yes":  # one person's files must not be findable from another's chat
+                    self.assertFalse({"Glob", "Grep"} & {*conf(app)["TOOLS"].split(","), *rules["allow"]})
+                    self.assertEqual(conf(app)["TERMINAL"], "off")
                 for rule in rules["allow"]:
                     self.assertNotIn(rule, ("Bash", "Edit", "Write", "Read"))
+                    if rule.startswith("mcp__"):
+                        self.assertIn(rule.split("__")[1], json.loads((app / "agent/.mcp.json").read_text())["mcpServers"])
                     if rule.startswith("Bash("):
                         script = re.fullmatch(r"Bash\(python3 (\w+\.py):\*\)", rule)
                         self.assertTrue(script and (app / "agent" / script[1]).exists(), rule)
@@ -76,7 +83,7 @@ class ConnectTest(unittest.TestCase):
         for name, text in (("catalex", FAKE), ("claude", "#!/bin/sh\n")):
             (bin_ / name).write_text(text)
             (bin_ / name).chmod(0o755)
-        self.env = {"HOME": str(self.home), "PATH": f"{bin_}:/usr/bin:/bin:/usr/sbin:/sbin", "CALLS": str(self.calls), "CONNECT_ANY_COMPUTER": "1"}
+        self.env = {"HOME": str(self.home), "PATH": f"{bin_}:/usr/bin:/bin:/usr/sbin:/sbin", "CALLS": str(self.calls), "CONNECT_ANY_COMPUTER": "1", "KIT_LAUNCHCTL": "/usr/bin/true"}
 
     def run_it(self, *args, **env):
         done = subprocess.run([ROOT / "connect.sh", *map(str, args)], capture_output=True, text=True, env=self.env | env,
@@ -121,7 +128,7 @@ class ConnectTest(unittest.TestCase):
         self.assertIn("1. WhatsApp (recommended)", text)
         calls = self.calls.read_text()
         self.assertIn("--isolation folder --apply", calls)
-        self.assertIn("--approval-mode deny --terminal-access off --sandbox on --command-internet off --builtin-tool-on Read,Glob,Grep,Edit,Write", calls)
+        self.assertIn("--approval-mode deny --terminal-access off --sandbox on --command-internet off --builtin-tool-on Read,Edit,Write", calls)
         folder = self.home / "catalex-agents/trip-planner"
         self.assertTrue((folder / ".claude/settings.json").exists())
         self.assertFalse((folder / "app.conf").exists())
@@ -168,10 +175,43 @@ class ConnectTest(unittest.TestCase):
         self.in_terminal("trip-planner", answers=[("set it up? [y/N]", "y"), ("Pick a number", "1"), ("Link your number? [y/N]", "n")])
         self.assertNotIn("whatsapp_personal", self.calls.read_text())
 
+    def test_agents_with_the_kit_start_their_tools(self):
+        for app in APPS:
+            values = conf(app)
+            if values.get("KIT") != "yes":
+                continue
+            with self.subTest(app.name):
+                code, text = self.run_it(app.name, "--allow", "--platform", "app", *(["--repo", ROOT] if values.get("REPO") == "yes" else []))
+                self.assertEqual(code, 0, text)
+                self.assertRegex(text, r"Owner code: \d{8}")
+                folder = self.home / "catalex-agents" / app.name
+                self.assertEqual(json.loads((folder / "data/agent.json").read_text()), {"id": "AG1", "channel": "CH1"})
+                server = next(iter(json.loads((folder / ".mcp.json").read_text())["mcpServers"].values()))
+                asks = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
+                done = subprocess.run([server["command"], *server["args"]], cwd=folder, env=self.env | {"CATALEX_CONTACT_REF": "ct_test"}, text=True,
+                                      input="\n".join(map(json.dumps, asks)) + "\n", capture_output=True, timeout=20)
+                tools = {t["name"]: t for t in json.loads(done.stdout.splitlines()[1])["result"]["tools"]}
+                self.assertIn("confirm_owner", tools)
+                if values.get("CLOCK") != "yes":  # without the scheduler a reminder would never arrive
+                    self.assertFalse({"remind", "schedule_work"} & set(tools))
+                named = set(re.findall(r"`([a-z]+_[a-z_]+)`", (folder / "CLAUDE.md").read_text()))
+                known = json.dumps(tools) + (folder / "server.py").read_text()  # tools, their arguments and what they return
+                self.assertEqual([n for n in named if not n.startswith("relay_") and n not in known], [], "CLAUDE.md names something that doesn't exist")
+                self.assertTrue(all(t["description"] for t in tools.values()))
+                registry = self.home / "catalex-agents/.clock.json"
+                self.assertEqual(values.get("CLOCK") == "yes", registry.exists() and str(folder) in json.loads(registry.read_text()))
+
     def test_no_reply_is_reported(self):
         code, text = self.run_it("trip-planner", "--allow", "--platform", "app", SILENT="1")
         self.assertEqual(code, 1)
         self.assertIn("didn't answer", text)
+
+    def test_a_reply_that_never_comes_ends_the_wait(self):
+        start = time.time()
+        code, text = self.run_it("trip-planner", "--allow", HANG="1", CONNECT_WAIT="1")
+        self.assertNotEqual(code, 0)
+        self.assertIn("didn't answer", text)
+        self.assertLess(time.time() - start, 15)
 
     def test_piped_from_the_internet(self):
         archive = self.home / "apps.tar.gz"

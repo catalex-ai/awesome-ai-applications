@@ -45,7 +45,8 @@ Your Mac needs to be on for it to answer.
 
 - Always check labels yourself for allergies.
 - Not a dietitian: no medical diets.
-- Each person gets their own notes, and it's told never to share them. That's an instruction, not a lock: connect it for people you trust.
+- Each person gets their own notes, under a long random name it can't look up. It's also told never to share them.
+  That is good protection, not a guarantee: connect it for people you trust.
 
 ## Make it yours
 

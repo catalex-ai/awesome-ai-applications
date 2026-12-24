@@ -1,0 +1,1 @@
+{"name": "Status Update", "bot": ["chat:write", "im:write", "im:history", "users:read", "channels:read", "groups:read"], "user": []}

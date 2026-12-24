@@ -1,0 +1,1 @@
+{"name": "Approval Desk", "bot": ["chat:write", "im:history", "im:write", "users:read"], "user": []}

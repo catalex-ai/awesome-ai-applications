@@ -1,14 +1,17 @@
 {
+  "enableAllProjectMcpServers": true,
   "permissions": {
     "allow": [
-      "Read(./**)",
-      "Glob",
-      "Grep",
-      "Bash(python3 table.py:*)"
+      "mcp__desk"
     ],
     "deny": [
       "Edit(./CLAUDE.md)",
-      "Edit(./.claude/**)"
+      "Edit(./.claude/**)",
+      "Edit(./kit/**)",
+      "Read(./data/**)",
+      "Glob",
+      "Grep",
+      "Read"
     ]
   }
 }

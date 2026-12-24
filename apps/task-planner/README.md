@@ -44,7 +44,8 @@ Your Mac needs to be on for it to answer.
 
 - It answers when you write. It doesn't send reminders on its own.
 - It doesn't see your calendar; tell it your meetings.
-- Each person gets their own notes, and it's told never to share them. That's an instruction, not a lock: connect it for people you trust.
+- Each person gets their own notes, under a long random name it can't look up. It's also told never to share them.
+  That is good protection, not a guarantee: connect it for people you trust.
 
 ## Make it yours
 

@@ -46,7 +46,7 @@ Your Mac needs to be on for it to answer.
 - It never connects to a bank.
 - One currency per diary.
 - It reports and suggests; it isn't a financial adviser.
-- Each person gets their own notes, and it's told never to share them. That's an instruction, not a lock: connect it for people you trust.
+- Each chat has its own diary, and nobody can open another chat's. A group shares one diary.
 
 ## Make it yours
 
