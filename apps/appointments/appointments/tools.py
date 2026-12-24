@@ -22,7 +22,7 @@ CUSTOMER = {
     "free_times": tool("Free times. Without a day, the next few. With `near`, the free times closest to the one they want.", day=DAY, near=START),
     "get_my_name": tool("The name saved for this person, or a suggested one to check with them."),
     "set_my_name": tool("Save the name this person gave.", ["name"], name=TEXT),
-    "prepare_booking": tool("Check and hold a new booking. Nothing is booked until confirm.", ["start"], start=START),
+    "prepare_booking": tool("Check and hold a new booking. Nothing is booked until confirm. If they already said yes to exactly this, call confirm next.", ["start"], start=START),
     "prepare_move": tool("Check and hold a move of one of their bookings. Nothing changes until confirm.", ["booking_id", "start"], booking_id=TEXT, start=START),
     "prepare_cancel": tool("Check and hold a cancellation. Nothing changes until confirm.", ["booking_id"], booking_id=TEXT),
     "confirm": tool("Save a prepared change, only after this person said yes to it.", ["proposal_id"], proposal_id=TEXT),

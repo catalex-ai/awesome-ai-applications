@@ -52,6 +52,9 @@ for part in main.py server.py appointments agents web LICENSE; do
 	[ ! -e "$source/$part" ] || cp -R "$source/$part" "$work/new/"
 done
 find "$work/new" -name __pycache__ -prune -exec rm -rf {} +
+# The agents are started by this name, which stays the same when Python is updated.
+ln -sfn "$python" "$home/python3"
+python="$home/python3"
 "$python" "$work/new/main.py" --version >/dev/null || fail "The new version doesn't start, so nothing was changed."
 if [ -d "$home/app" ]; then mv "$home/app" "$work/old"; fi
 mv "$work/new" "$home/app"

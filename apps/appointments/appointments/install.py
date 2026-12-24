@@ -534,8 +534,8 @@ def uninstall(term, options):
         shutil.rmtree(files.home() / "data", ignore_errors=True)
     else:
         remember(owner_agent=None, customer_agent=None, account=None, number=None, test_number=None, own_number_from=None)
-    for path in (files.home() / "agents", files.home() / "app", files.home() / "python"):
-        shutil.rmtree(path, ignore_errors=True)
+    for path in (files.home() / "agents", files.home() / "app", files.home() / "python", files.home() / "tools", files.home() / "python3"):
+        path.unlink() if path.is_symlink() else shutil.rmtree(path, ignore_errors=True)
     link = Path(os.environ.get("APPOINTMENTS_BIN") or Path.home() / ".local/bin") / "appointments"
     if link.is_file():
         link.unlink()

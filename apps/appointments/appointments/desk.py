@@ -373,7 +373,7 @@ class Desk:
             details["new"] = self.say({"start": checked[0].isoformat(), "mode": self.settings["mode"]})
         if action == "cancel" and self._late(booking):
             details["warning"] = "Cancelling this late counts like a missed booking. Tell them before they say yes."
-        return {"done": False, "ask_customer_to_confirm": details, "proposal_id": proposal}
+        return {"done": False, "needs_their_yes_to": details, "proposal_id": proposal}
 
     def _check(self, customer, action, start, booking):
         if booking:

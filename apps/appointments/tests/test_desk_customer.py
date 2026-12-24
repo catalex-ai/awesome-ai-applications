@@ -19,7 +19,7 @@ class CustomerTests(Case):
         self.assertTrue(self.desk.confirm(asha, offer["proposal_id"])["done"])
         self.assertEqual(self.desk.my_bookings(asha)[0]["when"], "Wednesday 6 January at 11:00 am")
         offer = self.desk.propose(asha, "cancel", booking_id=booking)
-        self.assertNotIn("warning", offer["ask_customer_to_confirm"])
+        self.assertNotIn("warning", offer["needs_their_yes_to"])
         self.assertEqual(self.desk.confirm(asha, offer["proposal_id"])["booking"]["status"], "cancelled")
         self.assertEqual(self.desk.tell_first(asha), [], "their own changes aren't news")
 
@@ -100,7 +100,7 @@ class CustomerTests(Case):
         first = self.book(asha, "2027-01-04T15:00")
         self.assertIn("too late to move", self.desk.propose(asha, "move", "2027-01-06T10:00", first)["reason"])
         offer = self.desk.propose(asha, "cancel", booking_id=first)
-        self.assertIn("warning", offer["ask_customer_to_confirm"])
+        self.assertIn("warning", offer["needs_their_yes_to"])
         self.desk.confirm(asha, offer["proposal_id"])
         second = self.book(asha, "2027-01-05T10:00")
         self.clock += timedelta(days=1, hours=4)

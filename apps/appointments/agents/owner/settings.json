@@ -2,7 +2,6 @@
   "model": "haiku",
   "permissions": {
     "defaultMode": "dontAsk",
-    "disableBypassPermissionsMode": "disable",
     "allow": [
       "mcp__appointments__show_bookings",
       "mcp__appointments__show_day",
