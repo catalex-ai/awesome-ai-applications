@@ -13,7 +13,9 @@ SPACING = 4            # seconds between people
 GIVE_UP = 30 * 60      # seconds without an outcome before the owner hears about it
 ACTIVE = ("waiting", "sending", "sent", "direct", "direct_sent")
 # CatalEx couldn't take the message now; the same message is tried again.
-TRY_AGAIN = {"TIMEOUT", "NO_ANSWER", "NOT_INSTALLED", "DELEGATE_ROUTE_UNAVAILABLE", "CONNECTION_FAILED", "UNAVAILABLE"}
+TRY_AGAIN = {"TIMEOUT", "NO_ANSWER", "NOT_INSTALLED", "DELEGATE_ROUTE_UNAVAILABLE", "CONNECTION_FAILED", "UNAVAILABLE",
+             "RELAY_STOPPED", "RELAY_UNAVAILABLE", "NATIVE_CHAT_NOT_SET_UP", "DELEGATION_AUTHORITY_UNAVAILABLE",
+             "DELEGATION_UNAVAILABLE", "DELEGATION_LINK_UNAVAILABLE"}
 
 
 def _path():
@@ -166,11 +168,11 @@ class Notifier:
             if item["state"] == "sent":
                 seen = self.run("delegations", "status", ids["owner_agent"], item["message"])
                 status, sent = seen.get("status"), seen.get("messages_sent") or 0
-                if status == "turn_done" and (sent or seen.get("messages_held")):
-                    self._save(item, state="told")
-                elif status in ("turn_done", "held", "failed"):
-                    if sent or seen.get("messages_held"):
+                if status in ("turn_done", "held", "failed"):
+                    if sent:
                         self._save(item, state="told")
+                    elif seen.get("messages_held"):
+                        self._fail(item, "HELD")  # it may still go out, so no second one
                     else:
                         self._save(item, state="direct", why=seen.get("code") or status)
             elif item.get("message"):

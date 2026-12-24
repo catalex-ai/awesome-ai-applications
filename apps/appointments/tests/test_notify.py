@@ -177,3 +177,20 @@ class NotifyTests(Case):
         files.write(self.home / "data/outbox.json", [{"id": "1", "state": "failed", "name": "Asha", "sentences": [], "customer": "c", "states": {}}])
         self.assertNotIn("could_not_tell", Session("owner", desk=self.desk, chat=False).call("show_bookings", {}))
         self.assertEqual(Session("owner", desk=self.desk).call("show_bookings", {})["could_not_tell"], ["Asha"])
+
+    def test_a_held_message_is_not_called_told_or_sent_twice(self):
+        self.book(self.customer(), "2027-01-08T10:00")
+        self.catalex.outcome = {"status": "turn_done", "messages_sent": 0, "messages_held": 1}
+        self.desk.move_day("2027-01-08", "2027-01-11")
+        self.rounds(8)
+        self.assertEqual((self.catalex.direct, notify.unreported_failures()), ({}, ["Asha"]))
+
+    def test_it_waits_while_catalex_is_stopped(self):
+        self.book(self.customer(), "2027-01-08T10:00")
+        self.desk.move_day("2027-01-08", "2027-01-11")
+        self.catalex.refuse = {"ct_asha": "RELAY_STOPPED"}
+        self.rounds(20)
+        self.assertEqual(notify.recent()[0]["result"], "being told now")
+        self.catalex.refuse = {}
+        self.rounds(5)
+        self.assertEqual((self.told(), notify.recent()[0]["result"]), (["ct_asha"], "told"))
