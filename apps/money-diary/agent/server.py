@@ -3,8 +3,11 @@ import contextlib
 import io
 
 import money
-from kit import mcp, people
+from kit import clock, mcp, people  # noqa: F401  clock adds time_now
 from kit.mcp import Refused, tool
+
+for name in ("remind", "schedule_work", "scheduled", "unschedule", "act_for"):  # the diary never writes first
+    mcp.TOOLS.pop(name, None)
 
 
 def run(command, *args):

@@ -192,6 +192,11 @@ class ConnectTest(unittest.TestCase):
                                       input="\n".join(map(json.dumps, asks)) + "\n", capture_output=True, timeout=20)
                 tools = {t["name"]: t for t in json.loads(done.stdout.splitlines()[1])["result"]["tools"]}
                 self.assertIn("confirm_owner", tools)
+                if values.get("CLOCK") != "yes":  # without the scheduler a reminder would never arrive
+                    self.assertFalse({"remind", "schedule_work"} & set(tools))
+                named = set(re.findall(r"`([a-z]+_[a-z_]+)`", (folder / "CLAUDE.md").read_text()))
+                known = json.dumps(tools) + (folder / "server.py").read_text()  # tools, their arguments and what they return
+                self.assertEqual([n for n in named if not n.startswith("relay_") and n not in known], [], "CLAUDE.md names something that doesn't exist")
                 self.assertTrue(all(t["description"] for t in tools.values()))
                 registry = self.home / "catalex-agents/.clock.json"
                 self.assertEqual(values.get("CLOCK") == "yes", registry.exists() and str(folder) in json.loads(registry.read_text()))
