@@ -77,6 +77,13 @@ def _changed():
     return marks
 
 
+def _lock_mark():
+    try:
+        return (files.home() / "data/.service.lock").stat().st_ino
+    except OSError:
+        return None
+
+
 def serve():
     from . import website
     from .desk import Desk
@@ -86,8 +93,8 @@ def serve():
         server = website.listen(token)
         files.write(_file(), {"token": token, "port": server.server_port, "seen": time.time()})
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        notifier, before, looked = Notifier(Desk()), None, 0
-        while True:
+        notifier, before, looked, mine = Notifier(Desk()), None, 0, _lock_mark()
+        while _lock_mark() == mine:  # its data was deleted, or belongs to a newer install: stop
             try:
                 now = _changed()
                 # Changes made here are seen at once; edits in Google within a minute.
