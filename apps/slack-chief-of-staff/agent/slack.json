@@ -1,0 +1,1 @@
+{"name": "Chief of Staff", "bot": [], "user": ["search:read", "users:read", "channels:read", "channels:history", "groups:read", "groups:history", "im:history", "im:write", "mpim:history", "chat:write"]}

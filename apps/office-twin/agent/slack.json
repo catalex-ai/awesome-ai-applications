@@ -1,0 +1,1 @@
+{"name": "Office Assistant", "bot": ["channels:read", "channels:history", "groups:read", "groups:history", "im:read", "im:history", "im:write", "chat:write", "users:read"], "user": ["im:read", "im:history"]}
