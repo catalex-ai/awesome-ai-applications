@@ -85,8 +85,8 @@ asks you when it isn't clear.
 - It doesn't record or join meetings, and it can't open Word files or audio. Paste the text instead.
 - Two people with the same name: it asks which one you mean.
 - Changing an action after it was sent doesn't tell the person until you approve a new message.
-- Tested only with automatic tests and a stand-in for Slack so far. Reading real notes in a chat, PDF files, and delivery through real Slack and
-  WhatsApp haven't been tried yet.
+- Tried with Claude Code directly and a stand-in for Slack: pasted notes, a transcript, a PDF, sending, replies and the daily check. It hasn't
+  been tried in the CatalEx app yet, and delivery through real Slack and WhatsApp hasn't been tested yet.
 
 ## Make it yours
 

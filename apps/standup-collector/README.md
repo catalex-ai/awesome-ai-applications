@@ -104,7 +104,8 @@ checking all day. Each message is written down before it is sent, and after a re
 - If Slack doesn't confirm a summary, it asks you to look instead of risking a second post.
 - In a WhatsApp group, it trusts the name shown in the chat, and everyone in the group can see its history there.
 - The short lines are written by AI. The full replies stay in the history; ask to see one.
-- Tried with a stand-in for Slack and in the CatalEx app. Delivery through real Slack and WhatsApp hasn't been tested yet.
+- Tried with a stand-in for Slack: in the CatalEx app (setup, a day's stand-up, late replies, a group) and with Claude Code directly (the next
+  day's blockers, a thread). Delivery through real Slack and WhatsApp hasn't been tested yet.
 
 ## Make it yours
 

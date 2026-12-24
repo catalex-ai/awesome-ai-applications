@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, audience TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS drafts(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, about TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open');
 CREATE TABLE IF NOT EXISTS asks(id INTEGER PRIMARY KEY, due REAL NOT NULL, at REAL NOT NULL, looks INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS handled(reply INTEGER PRIMARY KEY REFERENCES replies(id) ON DELETE CASCADE, changed REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS remarks(id INTEGER PRIMARY KEY, text TEXT NOT NULL, told REAL);
 CREATE TABLE IF NOT EXISTS contacts(ref TEXT PRIMARY KEY, name TEXT NOT NULL, everything INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY, name TEXT NOT NULL, everything INTEGER NOT NULL);
 """)
@@ -78,7 +79,7 @@ def let_in(name: str, everything: bool = False) -> str:
     code = f"{secrets.randbelow(10**8):08d}"
     with store.change() as db:
         db.execute("INSERT INTO invites VALUES(?,?,?)", (code, " ".join(name.split()), int(everything)))
-    return f"In that chat they write to me: status code {code}. It works once."
+    return f"In that chat they write to me: status code {code}. It works once, for whoever sends it first, so pass it on privately."
 
 
 @tool
@@ -178,10 +179,10 @@ def save_project(name: str, owner: str = "", new_name: str = "", customer_name: 
 
 @tool
 def save_updates(updates: list[dict]) -> str:
-    """Save what someone said about projects: [{"project", "status", "note", "next_step", "next_date", "words" or "reply"}]. status: "on track", "at risk", "off track" or "done", only if they said so or it is plain from their words; else leave it out and it stays as it was. note: what happened, short. next_date: YYYY-MM-DD. Leave out what they didn't mention; a field set to "none" is cleared. words: their exact message. For a Slack reply give its number as reply instead of words. A reply with no news: {"reply": 5, "nothing": true}."""
-    who, saved, rows, done = me(), [], [], set()
+    """Save what someone said about projects: [{"project", "status", "note", "next_step", "next_date", "words" or "reply"}]. status: "on track", "at risk", "off track" or "done", only if they said so or it is plain from their words; else leave it out and it stays as it was. note: what happened, short. next_date: YYYY-MM-DD. Leave out what they didn't mention; a field set to "none" is cleared. words: their exact message. For a Slack reply give its number as reply instead of words. A reply with no news: {"reply": 5, "nothing": true}. If a reply has something the owner should hear, such as news about someone else's project or a question, add {"reply": 5, "tell_owner": true}."""
+    who, saved, rows, done, remarks = me(), [], [], set(), []
     for item in updates:
-        unknown = set(item) - {"project", "status", "note", "next_step", "next_date", "words", "reply", "nothing"}
+        unknown = set(item) - {"project", "status", "note", "next_step", "next_date", "words", "reply", "nothing", "tell_owner"}
         if unknown:
             raise Refused(f"An update has no field called {', '.join(sorted(unknown))}.")
         reply = None
@@ -191,7 +192,9 @@ def save_updates(updates: list[dict]) -> str:
             if not reply:
                 raise Refused(f"There is no reply {item['reply']}.")
             done.add((reply["id"], reply["changed"]))
-            if item.get("nothing"):
+            if item.get("tell_owner"):
+                remarks.append((f"{name_of(reply['person'])} wrote: \"{reply['text'][:600]}\"",))
+            if item.get("nothing") or (item.get("tell_owner") and not item.get("project")):
                 continue
         elif people._acting:
             raise Refused("In a scheduled run, only replies can be saved: give the reply's number.")
@@ -200,7 +203,7 @@ def save_updates(updates: list[dict]) -> str:
             raise Refused("Give the person's exact words.")
         project = get_project(str(item.get("project") or ""))
         if reply and project["person"] != reply["person"]:
-            raise Refused(f"{project['name']} belongs to {project['owner']}, not to the person who wrote reply {reply['id']}. Tell the owner instead of saving it.")
+            raise Refused(f"{project['name']} belongs to {project['owner']}, not to the person who wrote reply {reply['id']}. Use tell_owner for that part instead of saving it.")
         old = latest(project["id"])
         new = {k: " ".join(str(item.get(k) or "").split()) for k in ("status", "note", "next_step", "next_date")}
         if not any(new.values()):
@@ -223,7 +226,16 @@ def save_updates(updates: list[dict]) -> str:
     with store.change() as db:
         db.executemany("INSERT INTO updates(project,at,status,note,next_step,next_date,by,words) VALUES(?,?,?,?,?,?,?,?)", rows)
         db.executemany("INSERT OR REPLACE INTO handled VALUES(?,?)", done)
+        db.executemany("INSERT INTO remarks(text) VALUES(?)", remarks)
     return "Saved.\n" + "\n".join(saved)
+
+
+def for_owner():
+    """What people wrote that isn't in the notes, once. Again within ten minutes, in case a run was cut short."""
+    with store.change() as db:
+        found = [r["text"] for r in db.execute("SELECT * FROM remarks WHERE told IS NULL OR told>? ORDER BY id", (time.time() - 600,))]
+        db.execute("UPDATE remarks SET told=? WHERE told IS NULL", (time.time(),))
+    return found
 
 
 def describe(u):
@@ -257,10 +269,12 @@ def projects() -> str:
     lines = lines or ["No projects yet."]
     if who is None:
         lines.append(plan_line(plan()) if plan() else "No weekly update is planned.")
+        lines += [f"Let in: {c['name']} ({'all projects' if c['everything'] else 'their own projects'})" for c in store.rows("SELECT * FROM contacts ORDER BY name")]
         lines += [f"Draft {d['id']} is waiting for a yes: {d['about']}" for d in store.rows("SELECT * FROM drafts WHERE state='open'")]
         lines += [f"Couldn't read replies from {name_of(i)}: {why}" for i, why in problems.items()]
         lines += [f"Problem {datetime.fromtimestamp(r['due'], zone()):%Y-%m-%d %H:%M}: {r['note'] or 'a step failed'}" for r in store.rows(
             "SELECT r.* FROM kit_runs r JOIN kit_jobs j ON j.id=r.job WHERE j.body LIKE ? AND r.state IN ('failed','missed') AND r.due>? ORDER BY r.due DESC LIMIT 3", TAG + "%", time.time() - 8 * 86400)]
+        lines += [f"Tell the owner: {r}" for r in for_owner()]
         if pending():
             lines.append(material() + "\nThen answer the person.")
     return "\n".join(lines)
@@ -330,7 +344,7 @@ def draft(kind, about, body):
 
 @tool
 def approve(number: int) -> str:
-    """Owner only. Carry out a draft: the weekly plan, a message to project owners, or an update to post. Only after the owner, in their own message, agreed to the words they were shown."""
+    """Owner only. Carry out a draft: the weekly plan, a message to project owners, or an update to post. Only after the owner, in their own message, agreed to the words they were shown. "post 7" is a yes to draft 7, also when it reached them in a scheduled message that isn't in this chat."""
     people.need_owner()
     by_hand()
     row = store.one("SELECT * FROM drafts WHERE id=?", number)
@@ -609,6 +623,10 @@ def write_update(audience: Audience, lines: list[dict], opening: str = "", chann
         u = f["u"]
         texts[f["id"]] = check(str(line.get("text") or ""), f"{f['project']} {u['note']} {u['next_step']} {u['next_date']} {said(u['next_date']) if u['next_date'] else ''}", "the notes on " + f["project"])
     opening = check(opening, known, "the project notes")
+    for f in found if audience == "customers" else []:
+        day = f["u"]["next_date"]
+        if texts.get(f["id"]) and day and f["u"]["status"] != "done" and not re.search(rf"(?<!\d){date.fromisoformat(day).day}(?!\d)", texts[f["id"]]):
+            raise Refused(f"Say when {f['project']} is planned for: {said(day)}.")
     missing = [f["project"] for f in found if audience == "customers" and not texts.get(f["id"])]
     if missing or not found:
         raise Refused(f"Customers need a text for: {', '.join(missing)}." if missing else "There is nothing to write about yet.")
@@ -620,7 +638,7 @@ def write_update(audience: Audience, lines: list[dict], opening: str = "", chann
     number = draft("update", f"the {audience} update", {"audience": audience, "at": time.time(), "text": text, "snapshot": snapshot, "channel": place})
     old = [f"{f['project']}: {', '.join(f['marks'])}" for f in found if f["marks"]] if audience == "customers" else []
     return exactly(f"The {audience} update is ready. " + (f"Say \"post {number}\" and it goes to #{place['name']}." if place else f"Say \"mark {number} as sent\" once you've sent it.")
-                   + (f"\nCheck first, customers won't see this: {'; '.join(old)}." if old else "") + f"\n\n{text}")
+                   + (f"\nCheck first, customers won't see this: {'; '.join(old)}." if old else "") + "".join(f"\nOnly for you: {r}" for r in for_owner()) + f"\n\n{text}")
 
 
 def layout(audience, before, found, gone, texts, opening):

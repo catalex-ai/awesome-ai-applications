@@ -293,12 +293,13 @@ def approve(number: int) -> str:
             continue
         sent.append(message["name"])
         with store.change() as db:
-            db.executemany("UPDATE items SET told=?, person=? WHERE id=?", [(today().isoformat(), person, i) for i in message["items"]])
+            db.executemany("UPDATE items SET told=?, person=?, nudges=0, nudged='' WHERE id=?", [(today().isoformat(), person, i) for i in message["items"]])
     if problems:
         return (f"Sent to {', '.join(sent)}. " if sent else "") + "Not sent yet. " + " ".join(problems) + f" Try approve({number}) again later; nobody gets it twice."
     with store.change() as db:
         db.execute("UPDATE drafts SET state='used' WHERE id=?", (number,))
-    return f"Sent to {', '.join(sent)}."
+    check = store.one("SELECT * FROM kit_jobs WHERE body LIKE ?", TAG + "%")
+    return f"Sent to {', '.join(sent)}. " + (f"I read replies and send reminders {check['days']} at {check['at']}." if check else "Reminders are off; set_check turns them on.")
 
 
 # --- Replies

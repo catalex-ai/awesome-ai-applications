@@ -65,7 +65,8 @@ python3 ~/catalex-agents/status-update/kit/slack.py setup
 
 **Where it works:** talk to it on Slack, WhatsApp, Google Chat or in the CatalEx app. For the weekly draft to arrive by itself,
 connect one of the first three; CatalEx can't deliver scheduled messages to its own app. On Slack and Google Chat only the person who connected it
-gets an answer, so colleagues send news by replying to your Slack app's message. On WhatsApp you can let in a colleague, who then sees only their own projects, or a group.
+gets an answer, so colleagues send news by replying to your Slack app's message. On WhatsApp you can let in a colleague, who then sees only their own projects, or a group. The code for that works once, for
+whoever sends it first, so pass it on privately.
 
 ## What it can touch
 
@@ -86,8 +87,8 @@ covers its questions and reminder; every other message to people needs its own y
 - It reads the words in a message, not tickets, boards or files.
 - The check catches invented numbers and links, not every wrong word. Read the draft before you send it.
 - It asks and writes in short agent turns, normally three a week, because the scheduler can't run an app's own code.
-- Tried in the CatalEx app with a stand-in for Slack: saving news, drafting an update and asking project owners. The weekly draft arriving by
-  itself, and delivery through real Slack and WhatsApp, haven't been tested yet.
+- Tried with a stand-in for Slack: in the CatalEx app (saving news, a draft, asking project owners) and with Claude Code directly (the whole
+  week, posting, a customer update, letting in a colleague). Delivery through real Slack and WhatsApp hasn't been tested yet.
 
 ## Make it yours
 

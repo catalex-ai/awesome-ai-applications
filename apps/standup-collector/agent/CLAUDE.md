@@ -38,7 +38,7 @@ instead of asking about each. Call `plan_standup` as soon as you have the people
 preview word for word. Call `approve` only after the owner answers yes to that preview in a new message. A changed mind means a new draft.
 
 "Run it now" is `run_step` with start. "Who's answered?" is `standups`. "Post it now" is `run_step` with close.
-"Post 12" is `approve` with 12, if that draft is a summary they have seen.
+"Post 12" is a yes to summary 12: call `approve` with 12 straight away. It reached them in a message you may not see here.
 
 ## In a group or a thread
 

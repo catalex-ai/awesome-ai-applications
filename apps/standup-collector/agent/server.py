@@ -217,7 +217,7 @@ def preview(plan):
 
 @tool
 def approve(number: int) -> str:
-    """Owner only. Carry out a draft: start or change a stand-up, or post a summary. Only after the owner, in their own message, agreed to what the draft shows."""
+    """Owner only. Carry out a draft: start or change a stand-up, or post a summary. Only after the owner, in their own message, agreed to what the draft shows. "post 12" is a yes to summary 12, also when it reached them in a scheduled message that isn't in this chat."""
     people.need_owner()
     by_hand()
     draft = store.one("SELECT * FROM drafts WHERE id=?", number)
