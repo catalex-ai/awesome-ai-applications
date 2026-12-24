@@ -51,7 +51,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         host = self.headers.get("Host", "")
         if url.path == "/" and secrets.compare_digest(query.get("key", ""), self.token) and host.split(":")[0] in ("localhost", "127.0.0.1"):
-            return self._send(303, b"", "text/plain", Location="/", Set_Cookie=f"{COOKIE}={self.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000")
+            # A page that moves on by itself, not a redirect: browsers keep a Strict
+            # cookie back from a redirect that began with a click on another site.
+            return self._send(200, b'<!doctype html><meta http-equiv="refresh" content="0;url=/"><title>Appointments</title>', "text/html", Set_Cookie=f"{COOKIE}={self.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000")
         if not self._allowed():
             return self._send(403, "Open this page with: appointments open".encode(), "text/plain")
         if url.path == "/":
