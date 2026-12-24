@@ -8,6 +8,9 @@ import repo
 from kit import mcp, people, store
 from kit.mcp import Refused
 
+for name in ("remind", "schedule_work", "scheduled", "unschedule"):  # this app has no scheduler, so a reminder set here would never arrive
+    mcp.TOOLS.pop(name, None)
+
 store.tables("""
 CREATE TABLE IF NOT EXISTS releases(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, first TEXT NOT NULL, last TEXT NOT NULL, made REAL NOT NULL, released REAL, customer TEXT);

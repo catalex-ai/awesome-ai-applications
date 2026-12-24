@@ -10,6 +10,9 @@ import github
 from kit import clock, mcp, people, store, web
 from kit.mcp import Refused
 
+for name in ("remind", "schedule_work"):  # anyone in a chat could use these; this app plans its own work, for the owner only
+    mcp.TOOLS.pop(name, None)
+
 store.tables("""
 CREATE TABLE IF NOT EXISTS repos(name TEXT PRIMARY KEY, trouble TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS pulls(

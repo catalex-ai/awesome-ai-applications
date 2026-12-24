@@ -187,6 +187,9 @@ class IncidentTest(unittest.TestCase):
         self.assertEqual([r["at"] for r in store.rows("SELECT at FROM kit_jobs ORDER BY at")], ["09:00", "10:00"])
         self.assertEqual(set(seen), {"C0123ABCD"})
 
+    def test_general_scheduling_is_not_offered(self):
+        self.assertFalse({"remind", "schedule_work"} & set(mcp.TOOLS))
+
     def test_other_people_get_nothing(self):
         self.start()
         calls = {"start_incident": {"title": "x", "alert": "x"}, "log_files": {}, "log_problems": {}, "search_logs": {"text": "x"}, "read_log": {"file": "x"}, "recent_changes": {}, "show_commit": {"commit": "main"},

@@ -228,6 +228,9 @@ class WatcherTest(unittest.TestCase):
         self.ok("check_at", times=[])
         self.assertEqual(store.rows("SELECT * FROM kit_jobs"), [])
 
+    def test_general_scheduling_is_not_offered(self):
+        self.assertFalse({"remind", "schedule_work"} & set(mcp.TOOLS))
+
     def test_other_people_get_nothing(self):
         n = {"repository": REPO, "number": 1}
         calls = {"watch": {"repository": REPO}, "unwatch": {"repository": REPO}, "check_pull_requests": {}, "next_review": {}, "read_change": n | {"path": "x"}, "read_file": n | {"path": "x"},
