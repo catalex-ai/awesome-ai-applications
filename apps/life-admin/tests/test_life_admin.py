@@ -1,4 +1,5 @@
 """Life Admin: long numbers never reach the disk, nothing read from a photo counts until checked, and dates are right."""
+import base64
 import importlib.util
 import json
 import os
@@ -12,12 +13,27 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 APP = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(APP.parents[1]))
+sys.path[:0] = [str(APP.parents[1]), str(APP / "agent")]
 from kit import clock, mcp, people, store  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("life_admin", APP / "agent/server.py")
 server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(server)
+
+
+time_now = server.time.time
+
+
+def small_pdf(words):
+    page = f"BT /F1 16 Tf 60 700 Td ({words}) Tj ET"
+    parts = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+             f"<</Length {len(page)}>>stream\n{page}\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    out, starts = "%PDF-1.4\n", []
+    for n, part in enumerate(parts, 1):
+        starts.append(len(out))
+        out += f"{n} 0 obj{part}endobj\n"
+    table = "".join(f"{at:010} 00000 n \n" for at in starts)
+    return f"{out}xref\n0 6\n0000000000 65535 f \n{table}trailer<</Size 6/Root 1 0 R>>\nstartxref\n{len(out)}\n%%EOF\n".encode()
 
 
 class LifeAdminTest(unittest.TestCase):
@@ -173,6 +189,36 @@ class LifeAdminTest(unittest.TestCase):
         words = sent.call_args[0]
         self.assertEqual(words[words.index("--to") + 1], "ct_a")
         self.assertIn("Paper A expires in 270 days", words[words.index("--text") + 1])
+
+    def attach(self, name, data):
+        file = store.HOME / ".relay/attachments/7f3a" / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(data)
+        return f".relay/attachments/7f3a/{name}"
+
+    def open_file(self, path):
+        return mcp.answer({"method": "tools/call", "params": {"name": "open_file", "arguments": {"path": path}}}, "t")
+
+    def test_an_attachment_opens_only_in_the_chat_it_came_to(self):
+        path = self.attach("letter.pdf", small_pdf("Cover ends 2027-04-03"))
+        with mock.patch.object(server.time, "time", time_now):
+            got = self.open_file(path)
+            self.assertIn("Cover ends 2027-04-03", got["content"][0]["text"])
+            self.assertEqual(got["content"][1]["mimeType"], "image/png")
+            with self.as_("ct_b"):
+                self.assertEqual(self.open_file(path), {"content": [{"type": "text", "text": "There is no such attachment in this chat."}], "isError": True})
+            picture = self.attach("photo.png", base64.b64decode(got["content"][1]["data"]))
+            got = self.open_file(picture)
+            self.assertEqual((got["isError"], got["content"][1]["mimeType"], len(got["content"])), (False, "image/jpeg", 2))
+
+    def test_nothing_else_can_be_opened(self):
+        self.save()
+        (store.HOME / ".relay/attachments").mkdir(parents=True)
+        (store.HOME / ".relay/attachments/link.pdf").symlink_to(store.HOME / "data/agent.db")
+        for path in ("data/agent.db", ".relay/attachments/../../data/agent.db", "/etc/hosts", ".relay/attachments", ".relay/attachments/link.pdf", ".relay/attachments/none.pdf", ""):
+            self.assertIn("no such attachment", self.refused("open_file", path=path))
+        self.assertIn("can't open that PDF", self.refused("open_file", path=self.attach("bad.pdf", b"nope")))
+        self.assertIn("photos and PDFs only", self.refused("open_file", path=self.attach("run.sh", b"echo")))
 
     def test_months(self):
         self.assertEqual([server.months_on(date(2027, 1, 31), n) for n in (1, 11, 12, 13)], [date(2027, 2, 28), date(2027, 12, 31), date(2028, 1, 31), date(2028, 2, 29)])

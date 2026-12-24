@@ -56,10 +56,7 @@ def links(ref):
 
 
 def keep_links(ref, found):
-    try:
-        keys.save(f"calendar {ref}", found) if found else keys.forget(f"calendar {ref}")
-    except SystemExit as problem:  # the kit's setup scripts end this way
-        raise Refused(str(problem)) from None
+    keys.save(f"calendar {ref}", found) if found else keys.forget(f"calendar {ref}")
 
 
 def job(person, which):

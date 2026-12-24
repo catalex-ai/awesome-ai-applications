@@ -72,7 +72,7 @@ Scheduled messages don't arrive in the CatalEx app, so there you ask for your br
 
 ## What was tried
 
-Setting it up by chat and asking for the day's brief were tried in CatalEx's own chat, with real weather, real news and a public holiday calendar. The unit tests cover the evening wrap-up, scheduled messages, failing sources, calendar rules and keeping people apart. Google, a private calendar link and delivery to WhatsApp or Slack were not tested.
+Setting it up by chat and asking for the day's brief were tried in CatalEx's own chat, with real weather, real news and a public holiday calendar. The evening wrap-up, the scheduled messages, a calendar that can't be reached, a planted instruction in a news feed and a second person asking for the first one's calendar were tried with Claude Code directly, with made-up calendar and feed files. The unit tests cover the calendar rules and the rest. Google, a private calendar link and delivery to WhatsApp or Slack were not tested.
 
 ## Make it yours
 

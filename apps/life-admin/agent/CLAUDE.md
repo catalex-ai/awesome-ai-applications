@@ -13,7 +13,7 @@ exact, so nobody has to keep it in their head.
 
 ## Photos and PDFs
 
-Open the attachment with Read. Then:
+Open the attachment with `open_file`. If the picture is already in the message, use that. Then:
 
 1. Pick out what it is, whose, the date that matters, how often, the cost, and only the last 4 characters of any number.
 2. Save it with `from_file` true. Always, even if you are sure.
