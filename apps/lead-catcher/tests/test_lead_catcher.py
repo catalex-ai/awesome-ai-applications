@@ -140,7 +140,7 @@ class LeadTest(unittest.TestCase):
             self.assertEqual(clock.run(agent, job, job["next"]), "retry")
         self.ok("ct_a", "messages_allowed", allowed=False)
         with mock.patch.object(clock, "catalex") as sender:  # the clock had already read the job
-            self.assertEqual(clock.run(agent, job, job["next"]), "quiet")
+            self.assertEqual(clock.run(agent, job, job["next"]), "cancelled")
         sender.assert_not_called()
 
     def test_only_one_follow_up_waits_for_a_closed_window(self):
