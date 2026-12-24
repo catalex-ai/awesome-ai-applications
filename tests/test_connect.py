@@ -54,6 +54,8 @@ class AppFilesTest(unittest.TestCase):
                 self.assertTrue({"Edit(./CLAUDE.md)", "Edit(./.claude/**)"} <= set(rules["deny"]) or "Edit" in rules["deny"])
                 for rule in rules["allow"]:
                     self.assertNotIn(rule, ("Bash", "Edit", "Write", "Read"))
+                    if rule.startswith("mcp__"):
+                        self.assertIn(rule.split("__")[1], json.loads((app / "agent/.mcp.json").read_text())["mcpServers"])
                     if rule.startswith("Bash("):
                         script = re.fullmatch(r"Bash\(python3 (\w+\.py):\*\)", rule)
                         self.assertTrue(script and (app / "agent" / script[1]).exists(), rule)
@@ -76,7 +78,7 @@ class ConnectTest(unittest.TestCase):
         for name, text in (("catalex", FAKE), ("claude", "#!/bin/sh\n")):
             (bin_ / name).write_text(text)
             (bin_ / name).chmod(0o755)
-        self.env = {"HOME": str(self.home), "PATH": f"{bin_}:/usr/bin:/bin:/usr/sbin:/sbin", "CALLS": str(self.calls), "CONNECT_ANY_COMPUTER": "1"}
+        self.env = {"HOME": str(self.home), "PATH": f"{bin_}:/usr/bin:/bin:/usr/sbin:/sbin", "CALLS": str(self.calls), "CONNECT_ANY_COMPUTER": "1", "KIT_LAUNCHCTL": "/usr/bin/true"}
 
     def run_it(self, *args, **env):
         done = subprocess.run([ROOT / "connect.sh", *map(str, args)], capture_output=True, text=True, env=self.env | env,
@@ -167,6 +169,27 @@ class ConnectTest(unittest.TestCase):
         self.calls.write_text("")
         self.in_terminal("trip-planner", answers=[("set it up? [y/N]", "y"), ("Pick a number", "1"), ("Link your number? [y/N]", "n")])
         self.assertNotIn("whatsapp_personal", self.calls.read_text())
+
+    def test_agents_with_the_kit_start_their_tools(self):
+        for app in APPS:
+            values = conf(app)
+            if values.get("KIT") != "yes":
+                continue
+            with self.subTest(app.name):
+                code, text = self.run_it(app.name, "--allow", "--platform", "app", *(["--repo", ROOT] if values.get("REPO") == "yes" else []))
+                self.assertEqual(code, 0, text)
+                self.assertRegex(text, r"Owner code: \d{8}")
+                folder = self.home / "catalex-agents" / app.name
+                self.assertEqual(json.loads((folder / "data/agent.json").read_text()), {"id": "AG1", "channel": "CH1"})
+                server = next(iter(json.loads((folder / ".mcp.json").read_text())["mcpServers"].values()))
+                asks = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
+                done = subprocess.run([server["command"], *server["args"]], cwd=folder, env=self.env | {"CATALEX_CONTACT_REF": "ct_test"}, text=True,
+                                      input="\n".join(map(json.dumps, asks)) + "\n", capture_output=True, timeout=20)
+                tools = {t["name"]: t for t in json.loads(done.stdout.splitlines()[1])["result"]["tools"]}
+                self.assertIn("confirm_owner", tools)
+                self.assertTrue(all(t["description"] for t in tools.values()))
+                registry = self.home / "catalex-agents/.clock.json"
+                self.assertEqual(values.get("CLOCK") == "yes", registry.exists() and str(folder) in json.loads(registry.read_text()))
 
     def test_no_reply_is_reported(self):
         code, text = self.run_it("trip-planner", "--allow", "--platform", "app", SILENT="1")
