@@ -1,7 +1,8 @@
 # Privacy
 
 **On your Mac**, in `~/.appointments/data`, readable only by your user: your settings, and customers'
-names, phone numbers and bookings, including notes you add. Without Google Calendar, bookings are only here.
+names, phone numbers and bookings, including notes you add and, if you turn on `ask-reason`, what each
+customer says the booking is for. At a clinic that is health information: it's off unless you turn it on. Without Google Calendar, bookings are only here.
 
 **Google Calendar**, if you connect it: each booking's name, phone, time, title and note, in a calendar
 called "Appointments" in your account. The app can see when your main calendar is busy, but by default

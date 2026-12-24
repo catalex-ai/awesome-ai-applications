@@ -6,6 +6,8 @@ What keeps one customer from seeing or changing another's bookings is code, not 
   customer's tools have no way to name another person. Without that identity, they refuse to work.
 - The customer agent has nine booking tools and nothing else: no files, terminal or web. Limits, hours
   and "is it taken" are checked in code, again at the moment of saving.
+- What a customer says a booking is for is shown only to them and to you. If you give that booking to
+  someone else, it's removed.
 - A taken time is only ever shown as not available. How often one person can look is limited.
 - The owner agent answers only your own "Message yourself" chat.
 - The website listens only on your Mac, needs a private key that `appointments open` passes, and
