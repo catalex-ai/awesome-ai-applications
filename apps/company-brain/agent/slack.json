@@ -1,0 +1,1 @@
+{"name": "Company Brain", "bot": ["channels:read", "channels:history", "groups:read", "groups:history", "users:read"], "user": []}
