@@ -1,0 +1,4 @@
+#!/bin/sh
+echo "claude $*" >>"$FAKE_STATE.programs"
+[ "$2" != login ] || touch "$FAKE_STATE.claude"
+[ -e "$FAKE_STATE.claude" ] && echo '{"loggedIn": true}' || { echo '{"loggedIn": false}'; exit 1; }

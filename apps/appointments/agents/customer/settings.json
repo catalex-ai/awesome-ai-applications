@@ -1,0 +1,30 @@
+{
+  "model": "haiku",
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "mcp__appointments__get_business_info",
+      "mcp__appointments__my_bookings",
+      "mcp__appointments__free_times",
+      "mcp__appointments__get_my_name",
+      "mcp__appointments__set_my_name",
+      "mcp__appointments__prepare_booking",
+      "mcp__appointments__prepare_move",
+      "mcp__appointments__prepare_cancel",
+      "mcp__appointments__confirm"
+    ],
+    "deny": [
+      "Bash",
+      "Read",
+      "Write",
+      "Edit",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "Agent",
+      "Task"
+    ]
+  }
+}

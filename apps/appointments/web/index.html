@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appointments</title>
+<style>
+:root { --page:#f6f4ef; --card:#fffefb; --ink:#23211c; --soft:#6d685c; --line:#e2ddd0; --mark:#1f6f5c; --mark-ink:#fff; --bad:#a63a26; --wash:#e6efe9; }
+@media (prefers-color-scheme: dark) { :root { --page:#191815; --card:#23221e; --ink:#efece3; --soft:#a8a293; --line:#3a382f; --mark:#6cc3a8; --mark-ink:#10231d; --bad:#ef9482; --wash:#26352f; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 ui-rounded, -apple-system, system-ui, sans-serif; }
+.wrap { max-width:860px; margin:0 auto; padding:28px 20px 80px; }
+header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; }
+h1 { font-size:28px; line-height:1.2; margin:0; letter-spacing:-.01em; overflow-wrap:anywhere; }
+header small { color:var(--soft); margin-left:auto; }
+nav { display:flex; gap:4px; margin:22px 0 18px; border-bottom:1px solid var(--line); }
+nav button { background:none; border:0; border-bottom:3px solid transparent; border-radius:0; padding:8px 14px; color:var(--soft); }
+nav button[aria-current=page] { color:var(--ink); border-color:var(--mark); font-weight:600; }
+button, input, textarea, select { font:inherit; color:inherit; }
+button { background:var(--card); border:1px solid var(--line); border-radius:9px; padding:6px 13px; cursor:pointer; }
+button:hover { border-color:var(--mark); }
+button.main { background:var(--mark); border-color:var(--mark); color:var(--mark-ink); font-weight:600; }
+button.quiet { border-color:transparent; background:none; color:var(--mark); padding:4px 8px; }
+button:disabled { opacity:.5; cursor:default; }
+:focus-visible { outline:3px solid var(--mark); outline-offset:2px; }
+.bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px; }
+.bar strong { margin-right:auto; }
+.day h2 { font-size:15px; margin:22px 0 6px; color:var(--soft); font-weight:600; }
+.row { display:grid; grid-template-columns:84px 1fr auto; gap:4px 14px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:6px; }
+.row time { font-variant-numeric:tabular-nums; font-weight:600; }
+.row .who { min-width:0; overflow-wrap:anywhere; }
+.row .who small { display:block; color:var(--soft); }
+.row.off { background:none; border-style:dashed; color:var(--soft); }
+.row.gone .who b { text-decoration:line-through; font-weight:400; }
+.empty { color:var(--soft); padding:4px 0; }
+#note { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); background:var(--ink); color:var(--page); padding:11px 18px; border-radius:12px; z-index:9; }
+#note:empty { display:none; }
+dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:22px; width:min(440px, calc(100vw - 32px)); }
+dialog::backdrop { background:#0007; }
+dialog h2 { margin:0 0 12px; font-size:20px; }
+label { display:block; margin:12px 0; color:var(--soft); font-size:14px; }
+input, textarea, select { display:block; width:100%; margin-top:4px; background:var(--page); color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:9px 11px; font-size:16px; }
+textarea { min-height:92px; resize:vertical; }
+.error { color:var(--bad); min-height:1.5em; }
+fieldset { border:1px solid var(--line); border-radius:14px; background:var(--card); margin:0 0 16px; padding:6px 18px 14px; }
+legend { font-weight:600; padding:0 6px; }
+.check { display:grid; grid-template-columns:20px 1fr; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); }
+.check:last-child { border:0; }
+.check small { display:block; color:var(--soft); overflow-wrap:anywhere; }
+.yes { color:var(--mark); } .no { color:var(--bad); }
+code { background:var(--wash); padding:1px 6px; border-radius:5px; }
+.told { background:var(--wash); border-radius:12px; padding:10px 14px; margin:18px 0; }
+.told div { overflow-wrap:anywhere; }
+@media (max-width:560px) { .row { grid-template-columns:70px 1fr; } .row .do { grid-column:2; margin-left:-8px; } header small { margin-left:0; width:100%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1 id="name">Appointments</h1><small>Appointments, powered by CatalEx</small></header>
+  <nav>
+    <button data-tab="today">Today</button><button data-tab="week">Week</button><button data-tab="settings">Settings</button>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="note" role="status"></div>
+<dialog id="box"><form method="dialog"></form></dialog>
+<script>
+const $ = s => document.querySelector(s), main = $('#main'), box = $('#box');
+let tab = 'today', from = null, timer, drawing = 0;
+
+// Everything shown is set as text, never as HTML: names and notes come from other people.
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e[k] = v : k in e ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.filter(k => k != null)); return e;
+}
+async function call(path, body) {
+  let r;
+  try { r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); }
+  catch { throw Error('Appointments isn’t running. In a terminal, run: appointments start'); }
+  if (r.status === 403) throw Error('Open this page again with: appointments open');
+  const data = await r.json();
+  if (data.done === false) throw Object.assign(Error(data.reason), { data });
+  return data;
+}
+const act = (tool, args = {}) => call('/api/do', { tool, arguments: args });
+function note(text, undo) {
+  clearTimeout(timer);
+  $('#note').replaceChildren(text, ...(undo ? [' ', el('button', { className: 'quiet', style: 'color:inherit;text-decoration:underline', onclick: () => run(() => act('undo_last_change'), 'Undone') }, 'Undo')] : []));
+  timer = setTimeout(() => $('#note').replaceChildren(), 9000);
+}
+async function run(work, done, undo) {
+  try {
+    const r = await work(), names = r.being_told || [], cannot = r.cannot_be_told || [];
+    note(done + (names.length ? `. Telling ${names.join(', ')}` : '') + (cannot.length ? `. You’ll need to tell ${cannot.join(', ')}: they’ve never written to this number` : '') + (r.warning ? `. ${r.warning}` : ''), undo);
+    draw(); return true;
+  } catch (e) { note(e.message); return false; }
+}
+const day = (iso, opts) => new Date(iso.slice(0, 10) + 'T12:00').toLocaleDateString(undefined, opts);
+const add = (iso, n) => { const d = new Date(iso + 'T12:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+function form(title, fields, button, send) {
+  const error = el('div', { className: 'error', role: 'alert' });
+  const inputs = Object.fromEntries(fields.map(f => [f.key, f.choices ? el('select', {}, ...Object.entries(f.choices).map(([k, v]) => el('option', { value: k }, v))) : el(f.long ? 'textarea' : 'input', { type: f.type || 'text', value: f.value || '', placeholder: f.hint || '', required: !!f.need })]));
+  const go = el('button', { className: 'main', type: 'submit' }, button);
+  const f = el('form', { onsubmit: async e => {
+    e.preventDefault(); go.disabled = true; error.textContent = '';
+    try { const v = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()])); if (await send(v) !== false) box.close(); }
+    catch (x) { error.textContent = x.message + (x.data?.free_times?.length ? ' Free: ' + x.data.free_times.slice(0, 6).map(t => t.slice(11, 16)).join(', ') : ''); }
+    go.disabled = false;
+  } }, el('h2', {}, title), ...fields.map(x => el('label', {}, x.label, inputs[x.key])), error,
+    el('div', { className: 'bar' }, go, el('button', { type: 'button', onclick: () => box.close() }, 'Close')));
+  box.replaceChildren(f); box.showModal();
+}
+const when = v => v.time ? `${v.day}T${v.time}` : v.day;
+const same = r => { note((r.being_told || []).length ? `Saved. Telling ${r.being_told.join(', ')}` : (r.cannot_be_told || []).length ? `Saved. You’ll need to tell ${r.cannot_be_told.join(', ')}: they’ve never written to this number` : 'Saved', true); draw(); };
+const dayFields = b => [{ key: 'day', label: 'Day', type: 'date', value: b?.start.slice(0, 10), need: 1 }, ...(b?.day_only ? [] : [{ key: 'time', label: 'Time', type: 'time', value: b?.start.slice(11, 16) }])];
+const newBooking = start => form('New booking', [{ key: 'name', label: 'Name', need: 1 }, { key: 'phone', label: 'Phone, with country code', hint: '+91 98765 43210' }, ...dayFields({ start: start + 'T' }), { key: 'title', label: 'Title (optional)' }, { key: 'note', label: 'Note for yourself (optional)' }], 'Book',
+  async v => same(await act('create_booking', { name: v.name, start: when(v), ...(v.phone && { phone: v.phone }), title: v.title, note: v.note })));
+const move = b => form(`Move ${b.name}`, dayFields(b), 'Move', async v => same(await act('move_bookings', { moves: [{ booking_id: b.booking_id, start: when(v) }] })));
+const edit = b => form('Edit booking', [{ key: 'name', label: 'Name', value: b.name, need: 1 }, { key: 'phone', label: 'Phone', value: b.phone }, { key: 'title', label: 'Title', value: b.title }, { key: 'note', label: 'Note for yourself', value: b.note, long: 1 }], 'Save',
+  async v => { const changed = Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== (b[k] || ''))); if (Object.keys(changed).length) same(await act('edit_booking', { booking_id: b.booking_id, ...changed })); });
+const close = start => form('Close some time', [{ key: 'a', label: 'From day', type: 'date', value: start, need: 1 }, { key: 'at', label: 'From time (empty for the whole day)', type: 'time' }, { key: 'b', label: 'To day', type: 'date', value: start, need: 1 }, { key: 'bt', label: 'To time', type: 'time' }, { key: 'bookings', label: 'Bookings already in it', choices: { reschedule: 'Move to their next free time', keep: 'Leave them', cancel: 'Cancel them' } }, { key: 'title', label: 'Reason, only for you (optional)' }], 'Close it',
+  async v => { const r = await act('block_time', { start: when({ day: v.a, time: v.at }), end: when({ day: v.b, time: v.bt }), title: v.title, bookings: v.bookings });
+    const n = r.bookings_still_in_it.length, moved = (r.rescheduled || []).map(b => `${b.name} to ${b.when}`), tell = r.being_told || [], cannot = r.cannot_be_told || [];
+    note(['Closed', moved.length && `Moved ${moved.join(', ')}`, (r.cancelled || []).length && `Cancelled ${r.cancelled.length}`, tell.length && `Telling ${tell.join(', ')}`, cannot.length && `You’ll need to tell ${cannot.join(', ')}`, n && `${n} booking${n > 1 ? 's are' : ' is'} still in it`].filter(Boolean).join('. '), true); draw(); });
+
+function row(b) {
+  const id = b.booking_id;
+  if (b.kind) return el('div', { className: 'row off' }, el('time', {}, b.start.slice(11, 16)), el('div', { className: 'who' }, b.title || (b.kind === 'blocked' ? 'Closed' : 'Busy'), el('small', {}, `until ${b.end.slice(0, 10) !== b.start.slice(0, 10) ? day(b.end, { day: 'numeric', month: 'short' }) + ' ' : ''}${b.end.slice(11, 16)}`)),
+    el('div', { className: 'do' }, b.kind === 'blocked' ? el('button', { className: 'quiet', onclick: () => run(() => act('unblock_time', { block_id: id }), 'Open again', true) }, 'Open again') : null));
+  const past = new Date(b.start) < new Date(), off = b.status === 'cancelled';
+  const small = [b.title, b.phone, b.note, b.status === 'missed' ? 'didn’t come' : off ? 'cancelled' : '', b.not_told_yet ? 'not told yet' : ''].filter(Boolean).join(' · ');
+  const q = (text, fn) => el('button', { className: 'quiet', onclick: fn, 'aria-label': `${text} ${b.name}` }, text);
+  return el('div', { className: 'row' + (off ? ' off gone' : '') }, el('time', {}, b.day_only ? 'Any time' : b.start.slice(11, 16)), el('div', { className: 'who' }, el('b', {}, b.name || 'No name'), small ? el('small', {}, small) : null),
+    el('div', { className: 'do' }, ...(off ? [q('Restore', () => run(() => act('restore_booking', { booking_id: id }), 'Restored', true))]
+      : past ? [q(b.status === 'missed' ? 'They came' : 'Didn’t come', () => run(() => act('mark_missed', { booking_id: id, missed: b.status !== 'missed' }), 'Saved', true))]
+      : [q('Move', () => move(b)), q('Edit', () => edit(b)), q('Cancel', () => run(() => act('cancel_bookings', { booking_ids: [id] }), `Cancelled ${b.name}`, true))])));
+}
+const find = () => form('Find bookings', [{ key: 'q', label: 'Name, phone, title or note', need: 1 }], 'Find', async v => {
+  const r = await act('show_bookings', { query: v.q, first_day: add(new Date().toISOString().slice(0, 10), -180), last_day: add(new Date().toISOString().slice(0, 10), 180), include_cancelled: true });
+  const list = r.bookings.filter(b => !b.kind).reverse();
+  box.replaceChildren(el('h2', {}, `“${v.q}”`), ...(list.length ? list.slice(0, 50).map(b => el('div', { className: 'check' }, el('span', {}, b.status === 'confirmed' ? '•' : '✗'), el('div', {}, b.name, el('small', {}, [b.when, b.title, b.phone, b.status === 'confirmed' ? '' : b.status].filter(Boolean).join(' · '))))) : [el('p', {}, 'Nothing found in the last or next 6 months.')]), el('p', {}, el('button', { onclick: () => box.close() }, 'Close')));
+  return false; });
+async function schedule(mine) {
+  const w = await call('/api/week' + (from && tab === 'week' ? '?from=' + from : ''));
+  if (mine !== drawing) return;
+  $('#name').textContent = w.name || 'Appointments';
+  const days = tab === 'today' ? [w.from] : [...Array(7)].map((_, i) => add(w.from, i));
+  const pending = w.messages.filter(m => m.result !== 'told').slice(0, 6);
+  main.replaceChildren(
+    el('div', { className: 'bar' }, el('strong', {}, tab === 'today' ? day(w.today, { weekday: 'long', day: 'numeric', month: 'long' }) : `${day(w.from, { day: 'numeric', month: 'short' })} – ${day(w.to, { day: 'numeric', month: 'short' })}`),
+      ...(tab === 'week' ? [el('button', { 'aria-label': 'Earlier week', onclick: () => { from = add(w.from, -7); draw(); } }, '‹'), el('button', { onclick: () => { from = null; draw(); } }, 'Now'), el('button', { 'aria-label': 'Later week', onclick: () => { from = add(w.from, 7); draw(); } }, '›')] : []),
+      el('button', { onclick: find }, 'Find'), el('button', { onclick: () => close(w.from) }, 'Close time'), el('button', { className: 'main', onclick: () => newBooking(w.from) }, 'New booking')),
+    ...days.map(d => { const list = w.bookings.filter(b => b.start.slice(0, 10) === d || (b.kind && b.start.slice(0, 10) < d && b.end > d));
+      return el('section', { className: 'day' }, tab === 'week' ? el('h2', {}, day(d, { weekday: 'long', day: 'numeric', month: 'short' })) : null, ...(list.length ? list.map(row) : [el('div', { className: 'empty' }, tab === 'today' ? 'Nothing booked today.' : 'Nothing booked')])); }),
+    pending.length ? el('div', { className: 'told' }, el('b', {}, 'Messages to customers'), ...pending.map(m => el('div', {}, `${m.name || 'Customer'}, ${m.about}: ${m.result}`))) : null,
+    el('p', { className: 'empty' }, w.test_number ? `Test number: ${w.test_number}. ` : 'Nobody can book yet: add a test number in Settings. ', w.storage === 'google' ? 'Bookings are in Google Calendar.' : 'Bookings are kept on this Mac.'));
+}
+async function preferences(mine) {
+  const s = await call('/api/settings');
+  if (mine !== drawing) return;
+  const inputs = {}, before = {}, error = el('div', { className: 'error', role: 'alert' });
+  const field = x => { before[x.key] = x.value; inputs[x.key] = el(x.long ? 'textarea' : 'input', { value: x.value }); return el('label', {}, x.label, inputs[x.key]); };
+  const save = async sure => {
+    const changes = Object.fromEntries(Object.entries(inputs).filter(([k, i]) => i.value !== before[k]).map(([k, i]) => [k, i.value]));
+    error.textContent = '';
+    if (!Object.keys(changes).length) return note('Nothing to save');
+    try { await call('/api/settings', { changes, sure }); note('Saved. Your agents use it from their next message', true); draw(); }
+    catch (e) {
+      const hit = e.data?.bookings_outside_hours;
+      if (!hit) return error.textContent = e.message;
+      form('Save the new hours?', [], 'Save anyway', () => { save(true); });
+      box.querySelector('h2').after(el('p', {}, 'These bookings would be outside them. They stay where they are, and nobody is told:'), ...hit.map(b => el('div', {}, `${b.when} · ${b.name}`)));
+    }
+  };
+  const groups = [...new Set(s.settings.map(x => x.group))], number = el('input', { value: s.test_number, placeholder: '+91 98765 43210' });
+  const checks = el('div', {}, 'Checking…'), key = el('input', { type: 'file', accept: '.json,application/json' });
+  main.replaceChildren(
+    el('fieldset', {}, el('legend', {}, 'Connections'), checks),
+    el('fieldset', {}, el('legend', {}, 'Who can book'), el('label', {}, 'Test number: the one phone that can book as a customer', number), el('button', { onclick: e => { e.target.disabled = true; run(() => call('/api/settings', { test_number: number.value }), 'Saved').finally(() => e.target.disabled = false); } }, 'Save number')),
+    s.storage === 'google' ? null : el('fieldset', {}, el('legend', {}, 'Google Calendar'), el('p', {}, 'Easiest: run ', el('code', {}, 'appointments connect google'), '. Or choose the key file you downloaded from Google here, then sign in in the window that opens.'), key,
+      el('p', {}, el('button', { onclick: async e => { if (!key.files[0]) return note('Choose the key file first'); e.target.disabled = true; await run(async () => call('/api/google', { key: await key.files[0].text() }), 'Google Calendar is connected'); e.target.disabled = false; } }, 'Connect'))),
+    ...groups.map(g => el('fieldset', {}, el('legend', {}, g), ...s.settings.filter(x => x.group === g).map(field))), error,
+    el('button', { className: 'main', onclick: () => save(false) }, 'Save settings'));
+  call('/api/status').then(r => checks.replaceChildren(...r.checks.map(c => el('div', { className: 'check' }, el('span', { className: c.ok ? 'yes' : 'no', 'aria-label': c.ok ? 'Works' : 'Needs you' }, c.ok ? '✓' : '✗'), el('div', {}, c.what, el('small', {}, c.detail, ...(c.fix ? ['. Run: ', el('code', {}, c.fix)] : []))))))).catch(e => checks.textContent = e.message);
+}
+function draw() {
+  const mine = ++drawing;
+  document.querySelectorAll('nav button').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  (tab === 'settings' ? preferences(mine) : schedule(mine)).catch(e => { if (mine === drawing) main.replaceChildren(el('p', { className: 'error' }, e.message)); });
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+setInterval(() => { if (tab !== 'settings' && !box.open && !document.hidden) draw(); }, 15000);
+draw();
+</script>
+</body>
+</html>
