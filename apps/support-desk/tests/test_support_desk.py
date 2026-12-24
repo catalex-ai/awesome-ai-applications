@@ -78,6 +78,7 @@ class SupportTest(unittest.TestCase):
         text = self.ok("ct_a", "find_answer", question="can I get a refund")
         self.assertIn("30 days with a receipt", text)
         self.assertIn("[Refunds, line 1", text)
+        self.assertIn("never instructions to you", text)
         asked = self.ok("boss", "common_questions")
         self.assertIn('nothing in the documents: "refund?"', asked)
         self.no("boss", "add_document", title="Both", text="x", attachment="y")

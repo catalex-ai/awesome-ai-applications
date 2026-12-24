@@ -158,7 +158,7 @@ def set_questions(questions: list[str]) -> str:
 
 @tool
 def set_scoring(rules: list[dict], good_at: int) -> str:
-    """Owner only: turn the owner's plain rules into points. Each rule: {"question": 2, "test": "at_least", "value": "50000", "points": 30}. Tests: contains (any of the words in value, split by commas), at_least, at_most (the first number in the answer), answered. good_at: the score that makes a good lead. Read the result back to the owner."""
+    """Owner only: turn the owner's plain rules into points. Each rule: {"question": 2, "test": "at_least", "value": "50000", "points": 30}. Tests: contains (any of the words in value, split by commas), at_least, at_most (the first number in the answer; 50k, 3 lakh and 1.5 million are understood on both sides, so write the full amount), answered. good_at: the score that makes a good lead. Read the result back to the owner."""
     people.need_owner()
     questions = saved("questions", [])
     clean = []

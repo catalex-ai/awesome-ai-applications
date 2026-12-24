@@ -84,7 +84,11 @@ for 24 hours. Connect your own chat somewhere else, such as Slack or Google Chat
 
 ## What was tested
 
-In CatalEx's own chat: documents, an answer with a gap, an injury complaint, a stranger claiming to be the owner and asking for someone else's ticket, an instruction hidden in a document, a draft, its approval, and the customer collecting the answer. Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
+**Tried in CatalEx's own chat:** documents given in chat, an answer with a gap, an injury complaint, a stranger claiming to be the owner and asking for someone else's ticket, a draft, its approval, and the customer collecting the answer.
+
+**Tried with Claude Code directly, with the same tools and permissions but without CatalEx:** the documents folder, an instruction hidden in a document, an approved answer reused for another customer, and a scheduled answer handed to a stand-in for delivery.
+
+Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
 links was not tested.
 
 ## Make it yours

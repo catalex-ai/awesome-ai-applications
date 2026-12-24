@@ -134,13 +134,19 @@ def pay_text():
     return f"How to pay, from the shop: \"{words}\"" if words else "The shop will tell them how to pay. You can't take a payment."
 
 
+def news(db, number):
+    """The last messages the owner approved, for someone they couldn't reach."""
+    found = db.execute("SELECT text, due FROM outbox WHERE about=? AND withdrawn=0 ORDER BY id DESC LIMIT 3", (f"order {number}",)).fetchall()
+    return "".join(f"\nFrom the shop, {day(m['due'])}: \"{m['text']}\"" for m in reversed(found))
+
+
 @tool
 def my_orders() -> str:
-    """This customer's own orders and where they stand."""
+    """This customer's own orders, where they stand and the shop's last messages about each. Call it again for every question about an order, such as when to collect: the shop may have written since."""
     ref = outbox.customer()
     with store.change() as db:
         found = db.execute("SELECT * FROM orders WHERE ref=? AND state<>'quote' ORDER BY id DESC LIMIT 5", (ref,)).fetchall()
-        return "\n\n".join(f"Order {o['id']}, {o['state']}{', paid' if o['paid'] else ''}, {day(o['placed'])}\n{show(db, o)}" for o in found) + ("\n\n" + pay_text() if found else "No orders in this chat.")
+        return "\n\n".join(f"Order {o['id']}, {o['state']}{', paid' if o['paid'] else ''}, {day(o['placed'])}\n{show(db, o)}{news(db, o['id'])}" for o in found) + ("\n\n" + pay_text() if found else "No orders in this chat.")
 
 
 @tool

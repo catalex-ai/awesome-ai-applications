@@ -84,7 +84,11 @@ for 24 hours. Connect your own chat somewhere else, such as Slack or Google Chat
 
 ## What was tested
 
-In CatalEx's own chat: setup in plain words, an enquiry with a question outside the facts, scoring, a request for the scores and other people's details, a follow-up with approval, "stop", and the export. Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
+**Tried in CatalEx's own chat:** setup in plain words, an enquiry with a question outside the facts, scoring, a request for the scores and other people's details, a follow-up with approval, "stop", and the export.
+
+**Tried with Claude Code directly, with the same tools and permissions but without CatalEx:** setup again, a good lead with the notice to the owner handed to a stand-in for delivery, and a second person asking for the first one's details.
+
+Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
 links was not tested.
 
 ## Make it yours

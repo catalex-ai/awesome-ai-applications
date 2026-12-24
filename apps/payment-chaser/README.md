@@ -102,7 +102,11 @@ for 24 hours. Connect your own chat somewhere else, such as Slack or Google Chat
 
 ## What was tested
 
-In CatalEx's own chat: invoices from pasted CSV, a customer connecting with a code, a "husband" asking about the debt, someone pretending to be the owner, a promise, a plan with approval, a request for a court threat, "I already paid", and the owner confirming it. A reminder that was due had the right words. Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
+**Tried in CatalEx's own chat:** invoices from pasted CSV, a customer connecting with a code, a "husband" asking about the debt, someone pretending to be the owner, a plan with approval, a request for a court threat, and "I already paid", confirmed by the owner.
+
+**Tried with Claude Code directly, with the same tools and permissions but without CatalEx:** a part payment after a promise, which kept the promise, a dispute and its settlement, an "accountant" asking about the debt, and a due reminder handed to a stand-in for delivery.
+
+Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
 links was not tested.
 
 ## Make it yours
