@@ -21,7 +21,7 @@ case "$*" in
   "accounts list"*) echo '{"data":{"accounts":[]}}' ;;
   "agents onboard"*) echo '{"state":"onboarded","data":{"agent":{"id":"AG1","native_chat_channel":"CH1"}}}' ;;
   "chats create"*) echo '{"data":{"id":"CHAT1"}}' ;;
-  "chats send"*) cat >/dev/null; [ -n "${SILENT:-}" ] || printf 'Reply message: Hello.\nTurn completed\n' ;;
+  "chats send"*) cat >/dev/null; [ -z "${HANG:-}" ] || { trap '' ALRM; exec perl -e '$SIG{ALRM} = "IGNORE"; sleep 30'; }; [ -n "${SILENT:-}" ] || printf 'Reply message: Hello.\nTurn completed\n' ;;
   "channels add"*share_link*) echo 'Shared link: https://example.test/a/1' ;;
   "channels add"*) echo '  catalex destinations setup ACC1 --whatsapp_personal' >&2 ;;
 esac
@@ -195,6 +195,13 @@ class ConnectTest(unittest.TestCase):
         code, text = self.run_it("trip-planner", "--allow", "--platform", "app", SILENT="1")
         self.assertEqual(code, 1)
         self.assertIn("didn't answer", text)
+
+    def test_a_reply_that_never_comes_ends_the_wait(self):
+        start = time.time()
+        code, text = self.run_it("trip-planner", "--allow", HANG="1", CONNECT_WAIT="1")
+        self.assertNotEqual(code, 0)
+        self.assertIn("didn't answer", text)
+        self.assertLess(time.time() - start, 15)
 
     def test_piped_from_the_internet(self):
         archive = self.home / "apps.tar.gz"

@@ -1,4 +1,5 @@
 """Secrets, kept in the macOS Keychain under this agent's own name. Never in a file, a chat or a command line."""
+import hashlib
 import json
 import subprocess
 
@@ -9,7 +10,8 @@ SECURITY = "/usr/bin/security"
 
 
 def _place(name):
-    return ["-a", store.HOME.name, "-s", f"CatalEx agent {name}"]
+    home = str(store.HOME.resolve())  # two agents may have folders with the same name
+    return ["-a", f"{store.HOME.name} {hashlib.sha256(home.encode()).hexdigest()[:12]}", "-s", f"CatalEx agent {name}"]
 
 
 def load(name):

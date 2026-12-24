@@ -152,10 +152,13 @@ if [ "$clock" = yes ]; then
   python3 "$folder/kit/clock.py" install || fail "The scheduler for reminders didn't start."
 fi
 
+# CatalEx ignores the alarm signal, so end it from outside when time is up.
+limited() { perl -e '$t = shift; $p = fork // die; if (!$p) { exec @ARGV; exit 127 } $SIG{ALRM} = sub { kill "TERM", $p; sleep 2; kill "KILL", $p }; alarm $t; waitpid $p, 0; exit($? & 127 ? 124 : $? >> 8)' "$@"; }
+
 # 6. One real reply.
 say "Checking that it answers..."
 catalex chats create --channel "$channel" --name "Setup check" --json >"$tmp/chat"
-printf '%s\n' "$try" | perl -e 'alarm 120; exec @ARGV' catalex chats send "$(field "$tmp/chat" data.id)" --wait >"$tmp/reply" 2>&1 || true
+printf '%s\n' "$try" | limited "${CONNECT_WAIT:-120}" catalex chats send "$(field "$tmp/chat" data.id)" --wait >"$tmp/reply" 2>&1 || true
 grep -q '^Reply message:' "$tmp/reply" || { tail -5 "$tmp/reply" >&2; fail "$name was added but didn't answer. Run: catalex doctor"; }
 say ""
 say "You:   $try"
