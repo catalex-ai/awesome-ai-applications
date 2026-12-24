@@ -63,7 +63,7 @@ quote() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
 {
 	echo '#!/bin/sh'
 	[ "$home" = "$HOME/.appointments" ] || echo "export APPOINTMENTS_HOME=$(quote "$home")"
-	echo "PATH=\"\$HOME/.local/bin:\$PATH\" exec $(quote "$python") $(quote "$home/app/main.py") \"\$@\""
+	echo "PATH=\"\$PATH:\$HOME/.local/bin\" exec $(quote "$python") $(quote "$home/app/main.py") \"\$@\""
 } >"$work/command"
 chmod 755 "$work/command"
 mv "$work/command" "$bin/appointments"

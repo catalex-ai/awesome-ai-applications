@@ -22,3 +22,10 @@ class ScriptTests(_Case):
         self.assertFalse((home / "app/stale").exists())
         self.assertIn("Kept", subprocess.run([*command, "settings"], env=env, capture_output=True, text=True).stdout)
         self.assertEqual([p.name for p in home.glob(".install*")], [])
+        # The person's own order of programs decides which catalex runs.
+        (self.home / ".local/bin").mkdir(parents=True)
+        other = self.home / ".local/bin/catalex"
+        other.write_text("#!/bin/sh\ntouch \"$FAKE_STATE.wrong\"\n")
+        other.chmod(0o755)
+        subprocess.run([*command, "status"], env=env, capture_output=True)
+        self.assertFalse(Path(str(self.state_file) + ".wrong").exists())
