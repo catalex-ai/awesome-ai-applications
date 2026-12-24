@@ -105,5 +105,7 @@ def serve():
             except Exception as problem:  # keep the website up; try again next round
                 print(time.strftime("%F %T"), type(problem).__name__, problem, file=sys.stderr, flush=True)
                 time.sleep(20)
+            if _lock_mark() != mine:
+                break
             files.write(_file(), {"token": token, "port": server.server_port, "seen": time.time()})
             time.sleep(2)

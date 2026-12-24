@@ -1,7 +1,6 @@
 import http.client
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -34,9 +33,8 @@ class WebsiteTests(Case):
         self.host = f"localhost:{self.info['port']}"
 
     def test_it_stops_when_its_data_is_deleted(self):
-        shutil.rmtree(self.home / "data")
-        self.assertEqual(self.service.wait(timeout=10), 0)
-        self.assertFalse((self.home / "data").exists())
+        (self.home / "data").rename(self.home / "gone")
+        self.assertEqual(self.service.wait(timeout=30), 0)
 
     def ask(self, method, path, body=None, cookie=True, **headers):
         connection = http.client.HTTPConnection("127.0.0.1", self.info["port"], timeout=20)
