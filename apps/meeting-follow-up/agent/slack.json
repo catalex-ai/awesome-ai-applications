@@ -1,0 +1,1 @@
+{"name": "Meeting Follow-up", "bot": ["chat:write", "im:write", "im:history", "users:read"], "user": []}

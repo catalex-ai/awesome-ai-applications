@@ -1,0 +1,7 @@
+{
+  "enableAllProjectMcpServers": true,
+  "permissions": {
+    "allow": ["mcp__desk", "Read(./.relay/attachments/**)"],
+    "deny": ["Edit(./CLAUDE.md)", "Edit(./.claude/**)", "Edit(./kit/**)", "Read(./data/**)"]
+  }
+}
