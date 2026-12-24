@@ -329,6 +329,31 @@ def _new_account(owner):
     return account
 
 
+def _link(term, ids, options):
+    """(the linked number or None, whether CatalEx dropped the link). Some CatalEx
+    versions remove a link that isn't finished while the app's window is open, so
+    a dropped one is started again with a new code."""
+    known = lambda: [a["id"] for a in catalex.run("accounts", "list").get("accounts", [])]
+    phone = ["--value", "phone=" + options["link_phone"]] if options.get("link_phone") else []
+    for attempt in range(3):
+        try:
+            # A number that lost its link is linked again, with everyone it answers.
+            account = record().get("account")
+            if account not in known():
+                account = _new_account(ids["owner_agent"])
+                remember(account=account)
+            catalex.interactive("destinations", "setup", account, "--whatsapp_personal", "--action", "link", *phone)
+            link = next((x for x in linked_numbers() if any(a["id"] == ids["owner_agent"] for a in x["agents"])), None)
+            if link or account in known():
+                return link, False
+        except CatalexError as problem:
+            if problem.code != "NOT_FOUND":
+                raise SetupProblem(f"CatalEx couldn't start the WhatsApp link: {problem}", "Run: appointments connect whatsapp") from None
+        if attempt < 2:
+            term.say("\n  CatalEx dropped that code. Scan the next one instead.\n")
+    return None, True
+
+
 def step_whatsapp(term, options):
     ids, links = record(), linked_numbers()
     link = _choose_number(term, links, options)
@@ -341,18 +366,10 @@ def step_whatsapp(term, options):
             term.say(f"  {notice}")
             if not term.yes("  Link your WhatsApp number anyway?"):
                 raise SetupProblem("WhatsApp isn't linked.", "When you're ready, run: appointments connect whatsapp")
-        try:
-            # A number that lost its link is linked again, with everyone it answers.
-            account = next((a["id"] for a in catalex.run("accounts", "list").get("accounts", []) if a["id"] == ids.get("account")), None)
-            if not account:
-                account = _new_account(ids["owner_agent"])
-                remember(account=account)
-        except CatalexError as problem:
-            raise SetupProblem(f"CatalEx couldn't start the WhatsApp link: {problem}", "Run: appointments connect whatsapp") from None
         term.say("\n  On your phone: WhatsApp, Settings, Linked devices, Link a device. Then scan this code.\n")
-        phone = ["--value", "phone=" + options["link_phone"]] if options.get("link_phone") else []
-        catalex.interactive("destinations", "setup", account, "--whatsapp_personal", "--action", "link", *phone)
-        link = next((x for x in linked_numbers() if any(a["id"] == ids["owner_agent"] for a in x["agents"])), None)
+        link, dropped = _link(term, ids, options)
+        if dropped:
+            raise SetupProblem("CatalEx keeps dropping the WhatsApp link.", "Close the CatalEx app's window, then run: appointments connect whatsapp")
         if not link:
             raise SetupProblem("WhatsApp isn't linked yet.", "Try again with: appointments connect whatsapp   No camera? Add --link-phone +YOURNUMBER for a code to type.")
     remember(account=link["id"], number=link["number"])

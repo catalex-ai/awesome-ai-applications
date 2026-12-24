@@ -49,6 +49,8 @@ if key.startswith("channels add") and "--new" in words:
 if key.startswith("channels add"):
     link["agents"].append({"id": flag("--agent"), "entries": [flag("--entries")] if "--entries" in words else []}); end({})
 if key.startswith("destinations setup"):
+    if state.get("drops"):  # the app's window removes an unfinished link
+        state["drops"] -= 1; state["links"] = []; end(code="NOT_FOUND")
     if flag("--action") == "link" and state["scans"]:
         link["linked"] = True; link["agents"][0]["entries"] = ["+" + link["own"]]
     end({})

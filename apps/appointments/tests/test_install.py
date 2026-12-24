@@ -96,6 +96,17 @@ class SetupTests(InstallCase):
         self.put(scans=True, links=[])
         self.fresh("y", "+15550100200")
 
+    def test_a_link_catalex_drops_is_started_again(self):
+        self.put(drops=2)
+        self.fresh("Sunrise Studio", "", "", "y", "+15550100200")
+        self.assertTrue(self.catalex["links"][0]["linked"])
+
+    def test_a_link_catalex_keeps_dropping_says_what_to_do(self):
+        self.put(drops=9)
+        with self.assertRaises(install.SetupProblem) as stopped:
+            self.fresh("Sunrise Studio", "", "", "y")
+        self.assertIn("Close the CatalEx app's window", stopped.exception.fix)
+
     def test_saying_no_to_the_risk_links_nothing(self):
         with self.assertRaises(install.SetupProblem):
             self.fresh("Sunrise Studio", "", "", "n")
