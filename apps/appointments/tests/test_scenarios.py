@@ -178,6 +178,73 @@ class Practice(Case):
             self.clock += timedelta(seconds=20)
         self.assertEqual((len(catalex.direct), notify.unreported_failures(), notify.unreported_failures()), (1, ["P1"], []))
 
+    def test_undo_never_puts_two_people_in_one_time(self):
+        a, b = (self.book(self.person(n), f"2027-01-06T{t}") for n, t in ((1, "10:00"), (2, "10:30")))
+        self.desk.move_to_next_free([a, b])
+        offer = self.desk.propose(self.person(1), "move", "2027-01-06T10:30", a)
+        self.assertTrue(self.desk.confirm(self.person(1), offer["proposal_id"])["done"])
+        self.assertFalse(self.desk.undo()["done"])
+        self.assertSound()
+
+    def test_undo_never_moves_anyone_into_the_past(self):
+        self.book(self.person(1), "2027-01-04T11:00")
+        self.desk.block("2027-01-04T11:00", "2027-01-04T12:30")
+        self.clock = self.clock.replace(hour=12)
+        self.assertEqual(self.desk.undo()["left_as_they_are"], ["P1"])
+        self.assertIn("T12:30", self.active()[0]["start"])
+
+    def test_a_reason_never_reaches_another_customer(self):
+        asha, ben = self.person(1), self.person(2)
+        offer = self.desk.propose(asha, "book", "2027-01-05T10:00", reason="private matter\x1b[2J")
+        booking = self.desk.confirm(asha, offer["proposal_id"])["booking"]
+        self.assertEqual(booking["title"], "private matter[2J")
+        self.desk.edit(booking["booking_id"], phone="+15550102002")
+        self.assertNotIn("private", str(self.desk.my_bookings(ben)))
+
+    def test_a_waiting_message_is_dropped_when_the_booking_changes(self):
+        catalex = FakeCatalex()
+        notifier, asha = Notifier(self.desk, catalex), self.person(1)
+        booking = self.book(asha, "2027-01-06T10:00")
+        self.clock += timedelta(days=1, hours=3)
+
+        def steps(count):
+            for _ in range(count):
+                notifier.step()
+                self.clock += timedelta(seconds=20)
+        catalex.refuse = {"ct_1": "CONNECTION_FAILED"}
+        steps(5)
+        self.desk.cancel([booking])
+        catalex.refuse = {}
+        steps(8)
+        self.assertEqual(len(catalex.delegations), 1)
+        self.assertIn("has been cancelled", next(iter(catalex.delegations.values()))[1])
+
+    def test_day_bookings_really_move(self):
+        self.set(mode="per-day")
+        booking = self.book(self.person(1), "2027-01-05")
+        self.assertEqual(self.desk.move_to_next_free([booking])["bookings"][0]["when"], "Wednesday 6 January")
+
+    def test_closing_the_rest_of_today_in_a_day_count_practice(self):
+        self.set(mode="per-day")
+        self.book(self.person(1), "2027-01-04")
+        self.clock = self.clock.replace(hour=12)
+        self.assertEqual([b["when"] for b in self.desk.block("2027-01-04T12:00", "2027-01-04T17:00")["rescheduled"]], ["Tuesday 5 January"])
+        self.assertIn("No room", self.desk.propose(self.person(2), "book", "2027-01-04")["reason"])
+
+    def test_two_bookings_of_one_person_go_to_two_days(self):
+        self.set(max_upcoming="2")
+        for day in (5, 6):
+            self.book(self.person(1), f"2027-01-0{day}T10:00")
+        moved = self.desk.block("2027-01-05", "2027-01-06")["rescheduled"]
+        self.assertEqual([b["when"][:18] for b in moved], ["Thursday 7 January", "Friday 8 January a"])
+
+    def test_short_notice_ends_with_a_later_time(self):
+        booking = self.book(self.person(1), "2027-01-05T10:00")
+        for day in (6, 15):
+            self.desk.move([{"booking_id": booking, "start": f"2027-01-{day:02d}T10:00"}])
+        self.clock = self.clock.replace(day=15, hour=9)
+        self.assertIn("too late to move", self.desk.propose(self.person(1), "move", "2027-01-16T10:00", booking)["reason"])
+
     def test_a_long_random_month_keeps_every_rule(self):
         for seed in range(4):
             with self.subTest(seed=seed):

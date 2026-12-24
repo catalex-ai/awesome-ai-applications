@@ -136,7 +136,22 @@ class Notifier:
             desk.set_known(fresh)
         return True
 
+    def _still_true(self, item):
+        """A send can wait a while for CatalEx. If the booking changed meanwhile,
+        drop this message; what's new now becomes its own."""
+        with self.desk.open() as desk:
+            for booking_id, told in item["states"].items():
+                booking = desk.store.get(booking_id)
+                if not booking or desk.state(booking) != told or (told["on"] and desk.started(booking)):
+                    self._forget(item, desk)
+                    with files.lock(files.data_dir() / ".outbox.lock"):
+                        files.write(_path(), [i for i in _load() if i["id"] != item["id"]])
+                    return False
+        return True
+
     def _send(self, item, now):
+        if not self._still_true(item):
+            return
         ids = install()
         try:
             if item["state"] == "sending":
@@ -193,6 +208,10 @@ class Notifier:
     def _fail(self, item, why):
         """Not told: the change is news again when they next write."""
         with self.desk.open() as desk:
-            known = desk.known()
-            desk.set_known({b: item["was"][b] for b, told in item["states"].items() if known.get(b) and {k: v for k, v in known[b].items() if k != "at"} == told})
+            self._forget(item, desk)
         self._save(item, state="failed", why=why)
+
+    @staticmethod
+    def _forget(item, desk):
+        known = desk.known()
+        desk.set_known({b: item["was"][b] for b, told in item["states"].items() if known.get(b) and {k: v for k, v in known[b].items() if k != "at"} == told})

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from . import files, settings
 from .people import People, clean_name
 from .settings import Invalid
-from .store import Conflict, FileStore, Unavailable, moment, same_booking
+from .store import Conflict, FileStore, Snapshot, Unavailable, moment, same_booking
 
 PROPOSAL_MINUTES = 30
 CUSTOMER_TIMES = 3        # free times a customer sees at once, so nobody can read off the whole day
@@ -179,13 +179,25 @@ class Desk:
         # Places are only how the calendar shows a day, so when they run out,
         # bookings share one. Closed or busy time still can't be used.
         spans = {(moment(b["start"]), moment(b["end"])) for b in taken}
-        for full in (busy, [x for x in busy if x not in spans]):
+        blocked = [*(x for x in busy if x not in spans), *avoid]
+        if not self._works(day, blocked):
+            return None
+        for full in (busy, blocked):
             start = opening
             while (end := self.later(start, PLACE_MINUTES)) <= closing:
                 if self.open_at(start, end) and not any(a < end and b > start for a, b in [*full, *avoid]):
                     return start, end
                 start = end
         return None
+
+    def _works(self, day, blocked):
+        """Whether any open time is still to come on a day."""
+        start, closing = self.hours(day)
+        while (end := self.later(start, PLACE_MINUTES)) <= closing:
+            if end > self.now() and self.open_at(start, end) and not any(a < end and b > start for a, b in blocked):
+                return True
+            start = end
+        return False
 
     def last_day(self):
         return self.now().date() + timedelta(days=self.settings["days-ahead"])
@@ -383,9 +395,10 @@ class Desk:
 
     def _moved(self, booking, begin, end, mode):
         """The booking at a time the owner chose."""
+        same_time = moment(booking["start"]) == begin
         short = begin - self.now() < timedelta(hours=self.settings["cancel-hours"] + 24)
         after = {k: v for k, v in booking.items() if k != "loose"} | {"start": begin.isoformat(), "end": end.isoformat(), "mode": mode, "status": "confirmed"}
-        return after | ({"loose": True} if booking.get("loose") or (short and moment(booking["start"]) != begin) else {})
+        return after | ({"loose": True} if (booking.get("loose") if same_time else short) else {})
 
     @locked
     def propose(self, customer, action, start=None, booking_id=None, reason=""):
@@ -596,7 +609,7 @@ class Desk:
 
     @staticmethod
     def _words(text, limit):
-        text = " ".join(str(text or "").split())
+        text = "".join(c for c in " ".join(str(text or "").split()) if c.isprintable())
         if len(text) > limit:
             raise Invalid(f"Keep that under {limit} characters.")
         return text
@@ -666,17 +679,24 @@ class Desk:
                                     free_times=[t.isoformat() for t in self.times(target)], to_move=[self.for_owner(b) for b in bookings])
         return self.move(moves)
 
-    def _next_free(self, booking, avoid, planned=()):
-        """The first free time after a booking's own, on a day its customer has nothing else."""
+    def _next_free(self, booking, avoid, planned, stay):
+        """The first free time after a booking's own, on a day its customer has nothing
+        else. planned: (customer, day) of the others being moved. stay: a booking for
+        a day may keep its day."""
+        customer = self.people.current(booking["customer"])
         begin = max(moment(booking["start"]).astimezone(self.tz), self.now())
-        elsewhere = {moment(b["start"]).astimezone(self.tz).date() for c in self.people.ids(self.people.current(booking["customer"])) for b in self.store.of_customer(c)
-                     if b["kind"] == "booking" and b["status"] == "confirmed" and b["id"] != booking["id"]}
+        elsewhere = {moment(b["start"]).astimezone(self.tz).date() for c in self.people.ids(customer) for b in self.store.of_customer(c)
+                     if b["kind"] == "booking" and b["status"] == "confirmed" and b["id"] != booking["id"]} | {d for c, d in planned if c == customer}
         reopens = max([begin, *(end for _, end in avoid)]).date()  # after a long closure
         for day in (begin.date() + timedelta(days=n) for n in range((reopens - begin.date()).days + self.settings["days-ahead"] + 1)):
-            if day in elsewhere:
+            opening, closing = self.hours(day)
+            if day in elsewhere or any(a <= opening and b >= closing for a, b in avoid):
                 continue
             if booking["mode"] == "per-day":
-                if found := self.place(day, booking["id"], avoid=avoid, joining=list(planned).count(day)):
+                own = day == moment(booking["start"]).astimezone(self.tz).date()
+                if own and not stay:
+                    continue
+                if found := self.place(day, booking["id"], avoid=avoid, joining=0 if own else sum(d == day for _, d in planned)):
                     return found
                 continue
             for start in self.times(day, booking["id"], self.minutes(booking), avoid):
@@ -684,19 +704,22 @@ class Desk:
                     return start, self.later(start, self.minutes(booking))
         return None
 
-    def _reschedule(self, bookings, avoid=()):
+    def _reschedule(self, bookings, avoid=(), stay=True):
         """(pairs to save, bookings with nowhere to go), earliest first."""
         pairs, stuck, avoid, planned = [], [], list(avoid), []
-        for booking in sorted(bookings, key=lambda b: moment(b["start"])):
-            found = self._next_free(booking, avoid, planned)
-            if found:
+        real, self.store = self.store, Snapshot(self.store, datetime.combine(self.now().date(), time(), self.tz))
+        try:
+            for booking in sorted(bookings, key=lambda b: moment(b["start"])):
+                found = self._next_free(booking, avoid, planned, stay)
+                if not found:
+                    stuck.append(booking)
+                    continue
                 pairs.append((booking, self._moved(booking, *found, booking["mode"])))
+                planned.append((self.people.current(booking["customer"]), found[0].date()))
                 if booking["mode"] == "times":
                     avoid.append(found)
-                elif found[0].date() != moment(booking["start"]).astimezone(self.tz).date():
-                    planned.append(found[0].date())
-            else:
-                stuck.append(booking)
+        finally:
+            self.store = real
         return pairs, stuck
 
     @locked
@@ -709,7 +732,7 @@ class Desk:
             return self._refuse("Only upcoming bookings can be moved.")
         # None of them may land on a time that is being given up.
         leaving = [(moment(b["start"]), moment(b["end"])) for b in bookings if b["mode"] == "times"]
-        pairs, stuck = self._reschedule(bookings, leaving)
+        pairs, stuck = self._reschedule(bookings, leaving, stay=False)
         if stuck:
             return self._refuse("Nothing was moved: there's no free time for everyone.", no_room_for=[self.for_owner(b) for b in stuck])
         return self._apply(f"moving {len(pairs)} booking(s)", pairs)
@@ -744,6 +767,9 @@ class Desk:
         # so each hears their own news, also if it is undone.
         if name is None and self.people.get(customer).get("name"):
             after["name"] = self.people.get(customer)["name"]
+        if self.people.get(before).get("ref"):
+            # What it was about is the first person's business only.
+            after |= {"title": after["title"] if title is not None else "", "note": after["note"] if note is not None else ""}
         gone = booking | {"status": "cancelled"}
         result = self._apply(f"giving {booking['name']}'s booking to {after['name']}", [(booking, gone), (None, after | {"id": "b" + secrets.token_hex(8), "by": "owner"})])
         if not self.people.get(before).get("ref"):
@@ -795,7 +821,8 @@ class Desk:
             raise Invalid("Give a start and a later end.")
         block = {"id": "k" + secrets.token_hex(8), "kind": "block", "status": "confirmed", "mode": "times", "customer": "", "name": "",
                  "phone": "", "title": self._words(title, 120), "note": "", "by": "owner", "start": begin.isoformat(), "end": finish.isoformat()}
-        affected = [b for b in self.store.between(begin, finish) if b["kind"] == "booking" and b["status"] == "confirmed" and not self.started(b)]
+        around = self.store.between(datetime.combine(begin.date(), time(), self.tz), datetime.combine(finish.date() + timedelta(days=1), time(), self.tz))
+        affected = [b for b in around if (self._day_gone(b, begin, finish) or moment(b["start"]) < finish and moment(b["end"]) > begin) and b["kind"] == "booking" and b["status"] == "confirmed" and not self.started(b)]
         pairs, staying = [], affected
         if bookings == "reschedule":
             pairs, staying = self._reschedule(affected, [(begin, finish)])
@@ -803,8 +830,19 @@ class Desk:
             pairs, staying = [(b, b | {"status": "cancelled"}) for b in affected], []
         result = self._apply("closing time", [(None, block), *pairs])
         changed = [b for b in result.pop("bookings") if b.get("kind") != "blocked"]
+        reached = {b["booking_id"] for b in changed}
+        staying = [*staying, *(b for b, _ in pairs if b["id"] not in reached)]
         return result | {"blocked": self.for_owner(block), "cancelled" if bookings == "cancel" else "rescheduled": changed,
                          "bookings_still_in_it": [self.for_owner(b) for b in staying]}
+
+    def _day_gone(self, booking, begin, finish):
+        """Whether closing this period leaves a booking for a day no open time that day."""
+        if booking["mode"] != "per-day" or booking["kind"] != "booking":
+            return False
+        day = moment(booking["start"]).astimezone(self.tz).date()
+        opening, closing = self.hours(day)
+        closures = [(moment(b["start"]), moment(b["end"])) for b in self.store.between(opening, closing) if b["kind"] != "booking"]
+        return not self._works(day, [*closures, (begin, finish)])
 
     def hours_start(self, text, last=False):
         """A time, or a whole day when only the date is given."""
@@ -861,19 +899,24 @@ class Desk:
                     changed.append(now["name"] or now["title"])
                 continue
             after = (before | ({"etag": now["etag"]} if "etag" in now else {})) if before else now | {"status": "cancelled"}
-            if after["status"] == "confirmed" and after["mode"] == "times" and self.clashes(moment(after["start"]), moment(after["end"]), booking_id) and any(
-                    o["id"] not in step["before"] for o in self._overlapping(moment(after["start"]), moment(after["end"]))):
-                clash.append(self.for_owner(after)["when"])
+            if after["kind"] == "booking" and after["status"] == "confirmed" and self.started(after) and moment(after["start"]) != moment(now["start"]):
+                changed.append(after["name"])  # that time has passed
             else:
                 restored.append(after)
+        back = {b["id"] for b in restored}
+        for after in restored:
+            start, end = moment(after["start"]), moment(after["end"])
+            if after["status"] == "confirmed" and after["mode"] == "times" and self.clashes(start, end, after["id"]) and any(
+                    o["id"] not in back for o in self._overlapping(start, end)):
+                clash.append(self.for_owner(after)["when"] if after["kind"] == "booking" else "the closed time")
         if clash:
             return self._refuse(f"Something else is booked there now: {', '.join(clash)}. Nothing was undone.")
         if changed and not restored and not step["settings"]:
             files.write(self.file("undo.json"), steps[:-1])
-            return self._refuse(f"It can't be undone, because it was changed again since: {', '.join(changed)}. Read the bookings again.")
+            return self._refuse(f"It can't be undone, because it was changed again since, or its time has passed: {', '.join(changed)}. Read the bookings again.")
         done = [self._save(b) for b in restored]
         if step["settings"]:
             settings.save(self.settings | step["settings"])
         files.write(self.file("undo.json"), steps[:-1])
         return {"done": True, "undid": step["label"], "bookings": [self.for_owner(b) for b in done if b["kind"] == "booking"]} | self._telling(done) | (
-            {"left_as_they_are": changed, "why": "These were changed again since."} if changed else {})
+            {"left_as_they_are": changed, "why": "These were changed again since, or their old time has passed."} if changed else {})

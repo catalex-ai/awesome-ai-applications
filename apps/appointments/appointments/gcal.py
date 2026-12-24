@@ -240,13 +240,16 @@ class GoogleStore:
     def of_customer(self, customer):
         return self._list(privateExtendedProperty="customer=" + customer, showDeleted="true")
 
-    def busy(self, start, end, exclude=None):
+    def elsewhere(self, start, end):
+        """Busy time in the owner's main calendar: only when, never what."""
         reply = self._ask("POST", "/freeBusy", body={"timeMin": start.isoformat(), "timeMax": end.isoformat(), "items": [{"id": "primary"}]})
         main = (reply or {}).get("calendars", {}).get("primary", {})
         if reply is None or main.get("errors"):
             raise Unavailable("Google Calendar didn't say when you're busy.")
-        spans = [(moment(x["start"].replace("Z", "+00:00")), moment(x["end"].replace("Z", "+00:00"))) for x in main.get("busy", [])]
-        return spans + [(moment(b["start"]), moment(b["end"])) for b in self.between(start, end) if b["id"] != exclude and not b.get("free")]
+        return [(moment(x["start"].replace("Z", "+00:00")), moment(x["end"].replace("Z", "+00:00"))) for x in main.get("busy", [])]
+
+    def busy(self, start, end, exclude=None):
+        return self.elsewhere(start, end) + [(moment(b["start"]), moment(b["end"])) for b in self.between(start, end) if b["id"] != exclude and not b.get("free")]
 
     def _write(self, booking, send):
         try:

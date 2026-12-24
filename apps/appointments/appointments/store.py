@@ -1,5 +1,5 @@
 """Bookings in a file on this computer. gcal.GoogleStore has the same methods."""
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import files
 
@@ -51,6 +51,10 @@ class FileStore:
     def of_customer(self, customer):
         return sorted((b for b in self._all().values() if b.get("customer") == customer), key=lambda b: moment(b["start"]))
 
+    def elsewhere(self, start, end):
+        """Busy time in the owner's other calendars."""
+        return []
+
     def busy(self, start, end, exclude=None):
         return [(moment(b["start"]), moment(b["end"])) for b in self.between(start, end) if b["id"] != exclude]
 
@@ -65,3 +69,33 @@ class FileStore:
         if booking["id"] not in everything:
             raise Conflict("That booking is gone.")
         files.write(self.path, everything | {booking["id"]: booking})
+
+
+class Snapshot:
+    """A store as it is now, read in four-week pieces, for looking through many
+    days without asking Google about each one."""
+
+    def __init__(self, store, start):
+        self.store, self.origin, self.pieces, self.customers = store, start, {}, {}
+
+    def _over(self, start, end):
+        first, last = ((x - self.origin).days // 28 for x in (start, end))
+        for n in range(first, last + 1):
+            if n not in self.pieces:
+                begin = self.origin + timedelta(days=28 * n)
+                finish = begin + timedelta(days=28)
+                self.pieces[n] = self.store.between(begin, finish), self.store.elsewhere(begin, finish)
+        return [self.pieces[n] for n in range(first, last + 1)]
+
+    def between(self, start, end):
+        found = {b["id"]: b for bookings, _ in self._over(start, end) for b in bookings if moment(b["start"]) < end and moment(b["end"]) > start}
+        return sorted(found.values(), key=lambda b: moment(b["start"]))
+
+    def busy(self, start, end, exclude=None):
+        return [x for _, spans in self._over(start, end) for x in spans if x[0] < end and x[1] > start] + [
+            (moment(b["start"]), moment(b["end"])) for b in self.between(start, end) if b["id"] != exclude and not b.get("free")]
+
+    def of_customer(self, customer):
+        if customer not in self.customers:
+            self.customers[customer] = self.store.of_customer(customer)
+        return self.customers[customer]

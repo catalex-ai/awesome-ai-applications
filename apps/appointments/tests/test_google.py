@@ -211,6 +211,15 @@ class CalendarTests(GoogleCase):
         self.assertTrue(again["done"])
         self.assertEqual(desk.move([{"booking_id": again["booking"]["booking_id"], "start": "2027-01-06T10:00"}])["being_told"], ["Asha"])
 
+    def test_a_long_closure_asks_google_little(self):
+        desk = self.google_desk()
+        for n in range(6):
+            desk.create(f"P{n}", f"2027-01-05T{10 + n}:00", phone=f"+1555010030{n}")
+        FakeGoogle.requests.clear()
+        moved = desk.block("2027-01-05", "2027-02-05")["rescheduled"]
+        self.assertEqual(moved[0]["when"], "Saturday 6 February at 9:00 am")
+        self.assertLess(sum(path == "/freeBusy" for _, path in FakeGoogle.requests), 5)
+
     def google_desk(self):
         from appointments.desk import Desk
         self.desk = Desk(self.store, now=lambda: self.clock)

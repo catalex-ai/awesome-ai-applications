@@ -170,6 +170,8 @@ def do(options, term):
 
 
 def line(b):
+    # Titles come from other people: no control codes in the terminal.
+    b = {k: "".join(c for c in v if c.isprintable()) if isinstance(v, str) else v for k, v in b.items()}
     if "when" not in b:
         return f"  {b['start'][:16].replace('T', ' ')} to {b['end'][:16].replace('T', ' ')}  {b['title'] or 'Closed'}  {b['booking_id']}"
     extra = "  ".join(x for x in (b.get("title"), b.get("phone"), "" if b["status"] == "confirmed" else b["status"]) if x)
