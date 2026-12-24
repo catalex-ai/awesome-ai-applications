@@ -10,9 +10,9 @@ who sees people by appointment.
 - **Can't make it?** Say *"I can't do 3 to 5 tomorrow"*. Everyone booked then moves to their next free
   time, is told in their own chat, and can pick another.
 - **Customers get a reminder** the day before.
-- **A website on your Mac** shows your calendar. Drag a booking to move it, drag its edge to change
-  its length, click it for the details, or click an empty time to book someone. Customers are told by
-  themselves. Every setting is there too.
+- **A website on your Mac** shows your calendar. Drag a booking to move it, click it for the details,
+  or click an empty time to book someone or block it. It asks before anything changes, tells
+  customers by itself, and can undo. Find highlights bookings as you type. Every setting is there too.
 
 ## Install
 
@@ -103,6 +103,6 @@ APPOINTMENTS_SOURCE="$PWD" ./install.sh       # install this copy
 APPOINTMENTS_REF=my-branch ./install.sh       # install a branch
 ```
 
-The calendar grid is [FullCalendar](https://fullcalendar.io) (MIT) and the typeface is
-[Onest](https://github.com/simpals/onest) (OFL). Both are in `web/vendor`, so the website loads nothing
-from the internet.
+The website uses [FullCalendar](https://fullcalendar.io) (MIT), [flatpickr](https://flatpickr.js.org)
+(MIT), [Lucide](https://lucide.dev) icons (ISC) and the [Onest](https://github.com/simpals/onest)
+typeface (OFL). They are part of the app, so the website loads nothing from the internet.
