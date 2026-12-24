@@ -75,7 +75,7 @@ def send(key, to, text, thread=None):
         else:
             channel, ts = slack.post(to, text, thread)
     except Refused as problem:
-        lost = isinstance(problem, web.Failed) and (problem.status >= 500 or "can't be reached" in str(problem))
+        lost = isinstance(problem, web.Failed) and (not problem.status or problem.status >= 500)  # no clear answer
         with store.change() as db:
             if direct or lost:
                 db.execute("UPDATE sent SET claimed=0 WHERE key=?", (key,))  # the next try looks first

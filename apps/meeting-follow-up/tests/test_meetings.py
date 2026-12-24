@@ -66,7 +66,7 @@ class MeetingTest(unittest.TestCase):
     def send_out(self):
         self.save()
         text = self.ok("confirm_meeting", meeting=1)
-        self.ok("approve", number=int(re.search(r"Draft (\d+)", text)[1]))
+        self.assertIn("reminders mon-fri at 09:30", self.ok("approve", number=int(re.search(r"Draft (\d+)", text)[1])))
         return text
 
     def check(self, *when):
@@ -228,6 +228,7 @@ class ChaseTest(MeetingTest):
         text = self.ok("prepare_messages")
         self.ok("approve", number=int(re.search(r"Draft (\d+)", text)[1]))
         self.assertIn("this is yours", self.slack.said("DU1")[1])
+        self.assertEqual(store.one("SELECT nudges FROM items WHERE id=2")["nudges"], 0)  # all three reminders are still to come
 
     def test_a_restart_does_not_repeat_messages(self):
         self.save()
