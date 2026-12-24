@@ -47,7 +47,8 @@ Your Mac needs to be on for it to answer.
 - It can be wrong; your course material wins.
 - It teaches homework rather than doing it.
 - Everyone who can message it can learn from what's in `materials`.
-- Each person gets their own notes, and it's told never to share them. That's an instruction, not a lock: connect it for people you trust.
+- Each person gets their own notes, under a long random name it can't look up. It's also told never to share them.
+  That is good protection, not a guarantee: connect it for people you trust.
 
 ## Make it yours
 

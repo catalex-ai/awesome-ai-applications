@@ -54,6 +54,9 @@ class AppFilesTest(unittest.TestCase):
                 if conf(app).get("KIT") == "yes":  # everyone's records are in data/, so only the app's own code may open it
                     self.assertTrue({"Read", "Read(./data/**)"} & set(rules["deny"]))
                 self.assertTrue({"Edit(./CLAUDE.md)", "Edit(./.claude/**)"} <= set(rules["deny"]) or "Edit" in rules["deny"])
+                if conf(app).get("REPO") != "yes":  # one person's files must not be findable from another's chat
+                    self.assertFalse({"Glob", "Grep"} & {*conf(app)["TOOLS"].split(","), *rules["allow"]})
+                    self.assertEqual(conf(app)["TERMINAL"], "off")
                 for rule in rules["allow"]:
                     self.assertNotIn(rule, ("Bash", "Edit", "Write", "Read"))
                     if rule.startswith("mcp__"):
@@ -125,7 +128,7 @@ class ConnectTest(unittest.TestCase):
         self.assertIn("1. WhatsApp (recommended)", text)
         calls = self.calls.read_text()
         self.assertIn("--isolation folder --apply", calls)
-        self.assertIn("--approval-mode deny --terminal-access off --sandbox on --command-internet off --builtin-tool-on Read,Glob,Grep,Edit,Write", calls)
+        self.assertIn("--approval-mode deny --terminal-access off --sandbox on --command-internet off --builtin-tool-on Read,Edit,Write", calls)
         folder = self.home / "catalex-agents/trip-planner"
         self.assertTrue((folder / ".claude/settings.json").exists())
         self.assertFalse((folder / "app.conf").exists())

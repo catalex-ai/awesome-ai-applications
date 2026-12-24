@@ -45,7 +45,8 @@ Your Mac needs to be on for it to answer.
 
 - It helps you tell your own story. It won't invent experience.
 - For practice before an interview, not for help during one.
-- Each person gets their own notes, and it's told never to share them. That's an instruction, not a lock: connect it for people you trust.
+- Each person gets their own notes, under a long random name it can't look up. It's also told never to share them.
+  That is good protection, not a guarantee: connect it for people you trust.
 
 ## Make it yours
 
