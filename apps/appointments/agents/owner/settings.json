@@ -1,0 +1,38 @@
+{
+  "model": "haiku",
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "mcp__appointments__show_bookings",
+      "mcp__appointments__show_day",
+      "mcp__appointments__find_customers",
+      "mcp__appointments__create_booking",
+      "mcp__appointments__move_bookings",
+      "mcp__appointments__move_day",
+      "mcp__appointments__edit_booking",
+      "mcp__appointments__cancel_bookings",
+      "mcp__appointments__restore_booking",
+      "mcp__appointments__mark_missed",
+      "mcp__appointments__move_to_next_free",
+      "mcp__appointments__block_time",
+      "mcp__appointments__unblock_time",
+      "mcp__appointments__get_settings",
+      "mcp__appointments__change_settings",
+      "mcp__appointments__undo_last_change",
+      "mcp__appointments__who_was_told"
+    ],
+    "deny": [
+      "Bash",
+      "Read",
+      "Write",
+      "Edit",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "Agent",
+      "Task"
+    ]
+  }
+}

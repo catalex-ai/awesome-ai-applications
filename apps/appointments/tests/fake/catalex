@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""A stand-in for catalex 0.1.73: same commands, same JSON envelope, state in a file."""
+import json, os, sys
+from pathlib import Path
+
+path = Path(os.environ["FAKE_STATE"]); state = json.loads(path.read_text())
+words = [w for w in sys.argv[1:] if w != "--json"]
+state["log"].append(words)
+flag = lambda name, d=None: words[words.index(name) + 1] if name in words else d
+
+
+def end(data=None, code=None, message="refused"):
+    path.write_text(json.dumps(state))
+    print(json.dumps({"schema": "x", "ok": not code, "state": "failed" if code else "ok", "data": data, "error": {"code": code, "message": message} if code else None}))
+    sys.exit(1 if code else 0)
+
+
+key = " ".join(words)
+for prefix, code in state["fail"].items():
+    if key.startswith(prefix):
+        end(code=code)
+if words[0] == "version":
+    path.write_text(json.dumps(state)); print("CatalEx " + state["version"]); sys.exit()
+if words[0] == "status":
+    end({"configured": state["signed_in"] or state.get("local", False), "mode": "connect" if state["signed_in"] else "local" if state.get("local") else "", "health": {"state": "healthy" if state["running"] else "stopped"}, "settings": {"native_providers": state.get("providers", ["claude"])}})
+if words[0] == "start":
+    state["running"] = True; end({})
+if words[0] == "setup":
+    state["providers"] = flag("--native-providers").split(",")
+    state["signed_in"] = state["running"] = state["can_sign_in"]; end({}, None if state["can_sign_in"] else "SIGN_IN")
+if key.startswith("agents onboard"):
+    folder = flag("--folder"); found = next((a for a in state["agents"] if a["folder"] == folder), None)
+    if not found:
+        found = {"id": f"agent{len(state['agents']) + 1}", "name": flag("--name"), "folder": folder}; state["agents"].append(found)
+    found["person_arg"] = flag("--person-arg"); end({"agent": found, "findings": []})
+if key.startswith("agents delete"):
+    state["agents"] = [a for a in state["agents"] if a["id"] != words[2]]
+    for link in state["links"]:
+        link["agents"] = [a for a in link["agents"] if a["id"] != words[2]]
+    end({})
+if key.startswith("agents"):
+    end({})
+if key == "accounts list":
+    end({"accounts": [{"id": x["id"], "platform": "whatsapp_personal"} for x in state["links"]] + [{"id": "slack1", "platform": "slack"}]})
+link = next((x for x in state["links"] if x["id"] in words), None)
+agent = lambda i: next((a for a in link["agents"] if a["id"] == i), None)
+if key.startswith("channels add") and "--new" in words:
+    state["links"].append({"id": "acc-new", "linked": False, "own": "15550100000", "agents": [{"id": flag("--agent"), "entries": []}]}); end({"id": "acc-new"})
+if key.startswith("channels add"):
+    link["agents"].append({"id": flag("--agent"), "entries": [flag("--entries")] if "--entries" in words else []}); end({})
+if key.startswith("destinations setup"):
+    if state.get("drops"):  # the app's window removes an unfinished link
+        state["drops"] -= 1; state["links"] = []; end(code="NOT_FOUND")
+    if flag("--action") == "link" and state["scans"]:
+        link["linked"] = True; link["agents"][0]["entries"] = ["+" + link["own"]]
+    end({})
+if key.startswith("accounts entries show"):
+    end({"state": "linked" if link["linked"] else "waiting", "own_address": link["own"], "agents": [{"agent": {"agent_id": a["id"]}, "agent_label": a.get("name", a["id"]), "entries": a["entries"]} for a in link["agents"]]})
+if key.startswith("accounts entries move"):
+    agent(flag("--from"))["entries"].remove(words[-1]); agent(flag("--to"))["entries"].append(words[-1]); end({})
+if key.startswith("accounts entries add"):
+    agent(flag("--agent"))["entries"].append(words[-1]); end({})
+if key.startswith("accounts entries remove"):
+    agent(flag("--agent"))["entries"].remove(words[-1]); end({})
+if key.startswith("accounts agents settings set"):
+    agent(flag("--agent"))["answers"] = words[-1]; end({})
+if key.startswith("accounts limits set"):
+    end({})
+end(code="UNKNOWN_COMMAND", message=key)

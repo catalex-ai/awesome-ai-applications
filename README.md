@@ -9,22 +9,27 @@ it is allowed to touch.
 
 | App | What you get | Status |
 |---|---|---|
-| [Doctor Appointment](apps/appointments/README.md) | Two chat assistants for a clinic: a **Patient Assistant** that books, moves and cancels a patient's own appointments, and a **Doctor Assistant** that runs the day's schedule, blocks time and sets hours, either as set appointment times or as a number of patients per day. Bookings live in Google Calendar + Sheets or on your computer. | Works with two test patients (Patient A and B). Real-patient use is blocked until identity and OS-level isolation are verified. |
+| [Appointments](apps/appointments/README.md) | Your WhatsApp number takes bookings for you. Customers message it to book, move and cancel; you message yourself to run the day, and customers are told about your changes. For any business that sees people by appointment. | One command installs everything, on a Mac with an Apple chip. Starts with one test number. |
 | [Drive Detox](apps/drive-detox/README.md) | A read-only audit of a folder or Google Drive: biggest files, stale files, duplicate groups, and a cleanup plan you approve before anything moves. | Local folders work out of the box. Drive needs a `drive.readonly` token or your own MCP connection. |
 | [Digital Twin](apps/digital-twin/README.md) | A personal brain on your computer with two agents: a **Twin Manager** you talk to (it reads your CV or notes, splits them into facts, asks which audience may know which type of information) and a **Twin** that answers other people as you, only from what you allowed. | Works end to end on Haiku. Evals: answers what the documents state, no leaks to the professional persona, no contact details or secrets stored ([report](apps/digital-twin/evals/REPORT.md)). |
 | [Talk Funny](apps/talk-funny/SKILL.md) | One skill file that turns an agent into the funny one in the chat: tag messages and say "reply to this" or "roast Rohan", and it sends back one punchy line that mocks them a little, built from their own words, in the voice of a big-ego character who runs the chat. Always light; length follows the request. | Single `SKILL.md`, no tools. Built on humour research (benign violation), Joe Toplyn's late-night joke method, the Digital Twin's humour rules and the owner's funny/not-funny ratings; hill-climbed with a blind Opus judge. |
 
-## Doctor Appointment
+## Appointments
 
-Give Claude Code or Codex this prompt in the folder where you want the assistants:
+Give Claude Code this prompt:
 
 > Read https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/apps/appointments/SKILL.md
-> and set up the Doctor Assistant here.
+> and set it up for me.
 
-It downloads the tested tools, asks for your clinic's name, hours, how you take
-bookings and where to keep them, and tells you how to open both assistants. You
-don't run any commands. The [guide](apps/appointments/README.md) covers
-what each assistant does, Google setup, permissions and the test suites.
+Or run one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/apps/appointments/install.sh | sh
+```
+
+It installs what's missing, including Claude Code and CatalEx, then asks for your
+business's name and hours, connects Google Calendar and shows a WhatsApp code to
+scan. The [guide](apps/appointments/README.md) covers the rest.
 
 ## Drive Detox
 

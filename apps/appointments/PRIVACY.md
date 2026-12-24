@@ -1,41 +1,20 @@
 # Privacy
 
-Use synthetic data only. This package is not approved for real patient records.
-Do not enter diagnoses or medical history. The launcher may pass a patient's
-phone and email with their ID; the package stores them only on that patient's
-record and shows them only to the Doctor Assistant.
-Only scheduling metadata is needed. Patient responses have appointment ID,
-start/end, status and kind. Clinic contact/address is configurable administrative
-information, not patient contact data.
+**On your Mac**, in `~/.appointments/data`, readable only by your user: your settings, and customers'
+names, phone numbers and bookings, including notes you add and, if you turn on `ask-reason`, what each
+customer says the booking is for. At a clinic that is health information: it's off unless you turn it on. Without Google Calendar, bookings are only here.
 
-Each patient's record (the name they give the Patient Assistant, plus any
-`short_name`, `phone` and `email` the launcher passed with `--patient-details`) is
-kept in `config/patients.json` on this computer. The Patient Assistant sees only
-its own patient's name; only the Doctor Assistant sees names, phones and emails
-across patients. They never go to the calendar or the spreadsheet.
+**Google Calendar**, if you connect it: each booking's name, phone, time, title and note, in a calendar
+called "Appointments" in your account. The app can see when your main calendar is busy, but by default
+doesn't ask to read what's in it. If Google refuses that smaller permission, setup says so and asks for
+full calendar access instead. The sign-in is kept in your Mac's Keychain.
 
-Practice state is local mock adapter storage under `config/practice-state.json`;
-it is not a separate live appointment database. Google Calendar is the intended
-live appointment authority. Sheets is a minimal reporting register, with no
-patient names, contact information, diagnoses or OAuth credentials. Stable IDs
-and timestamps can still be sensitive in live use; restrict calendar/spreadsheet
-sharing and agree retention requirements before enabling it.
+**Claude** (Anthropic) receives the chats with your agents and the bookings they look up, under your
+own Claude account's terms.
 
-Refresh tokens are stored exclusively through macOS Keychain. No plaintext
-fallback exists. Desktop OAuth client downloads stay outside the repository and
-are handled only by the human-owned helper. Avoid shell debugging/tracing during
-OAuth. HTTP/API error bodies and traceback details are not passed to the model.
-Revocation attempts Google's revoke endpoint and then removes Keychain credentials.
+**CatalEx and WhatsApp** carry the messages. See [CatalEx's documentation](https://docs.catalex.co).
 
-“Local-first” describes configuration, helper and offline fixtures. Native Codex/Claude
-terminal conversation/tool results still go to their configured model provider.
-Google operations communicate with Google when human-invoked OAuth/access checks
-run. CLI session transcripts may persist in each runtime's own storage; native
-configuration does not claim to disable all transcript retention.
-Do not use real data until provider contracts, retention and access controls are
-reviewed and the security blockers are resolved. Clearing synthetic state does
-not clear existing model-provider transcripts or Google resources.
+The app has no analytics and sends nothing to its authors.
 
-The application shares the macOS user's privilege level. Keychain availability
-has been checked; separate-process ACL isolation has not. Real-patient mode stays
-disabled. See SECURITY.md for measured boundaries.
+`appointments uninstall` removes the agents and asks before deleting your data. The Google calendar stays
+in Google until you delete it there.
