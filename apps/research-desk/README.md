@@ -28,7 +28,8 @@ a real reply, then asks where you want to use it.
 
 ## Where it works
 
-Best on **Slack**: the answer and its links land where the discussion is happening. It also works on every other platform in
+Best on **Slack**: you tag it in a discussion, and the answer and its links land there.
+There it answers only you, the person who connected it. For several people, use WhatsApp or a web link. All platforms are in
 [the connection guide](../../CONNECT.md): WhatsApp, Slack, Google Chat, a web link and the CatalEx app.
 
 Your Mac needs to be on for it to answer.

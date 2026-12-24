@@ -22,8 +22,8 @@ You do the setup. Use plain words, one question at a time, and keep commands and
    its ID, and exit code 3, which means it's waiting for the next answer. Show them the reply.
 3. **Ask: "Do you want to connect it to a platform?"** List them all, best one first:
    - **WhatsApp (recommended):** ten minutes on the bus is enough for one question.
-   - **Slack:** their team messages it or tags it in a channel.
-   - **Google Chat:** the same, for teams on Google Workspace.
+   - **Slack:** they message it or tag it in a channel. It answers only them, the person who connected it.
+   - **Google Chat:** the same, on Google Workspace, and only for them.
    - **Web link:** anyone with the link chats with it in a browser, with nothing to install.
    - **Only the CatalEx app for now:** just them.
 4. **Connect it** by following https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/CONNECT.md.

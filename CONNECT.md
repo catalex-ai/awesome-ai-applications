@@ -6,14 +6,19 @@ CatalEx carries messages between it and the places people already talk. The Mac 
 | Platform | Who can reach it | What you do | Good for |
 |---|---|---|---|
 | **WhatsApp** (your own number, experimental) | You, and the people and groups you choose | Scan one code | Friends, family, yourself |
-| **Slack** | Your workspace | Create a Slack app from a link, paste two secrets, click Allow | Teams |
-| **Google Chat** | Your Workspace organisation | A few steps in Google Cloud, with two key files | Teams on Google Workspace |
+| **WhatsApp Business** (a company number) | Any customer who writes to it | Connect the number through Meta | Support, orders, bookings |
+| **Slack** | Only you, the person who connected it | Create a Slack app from a link, paste two secrets, click Allow | Your own work, and threads you tag it in |
+| **Google Chat** | Only you, the person who connected it | A few steps in Google Cloud, with two key files | The same, on Google Workspace |
 | **Web link** | Anyone with the link | Nothing | Letting someone try it |
 | **CatalEx app** | Just you | Nothing; it's always there | Testing, private use |
 
-A **WhatsApp Business** number is also possible, but Meta doesn't allow general assistants there. It suits an
-agent for one business purpose, such as [Appointments](apps/appointments/README.md). Telegram, Discord,
-Teams and phone calls aren't available.
+**Working with a team on Slack.** Colleagues can't message your agent there: they're told only you can use it. Two
+things do work. Tag the agent in a thread, and it reads what everyone wrote there. And the team apps, such as
+Standup Collector, message colleagues and read their replies through a small Slack app of your own, which their
+setup walks you through.
+
+**On WhatsApp Business**, an agent can write first only within 24 hours of the customer's last message. After that
+Meta requires an approved template. Telegram, Discord, Teams and phone calls aren't available.
 
 ## Do it yourself
 

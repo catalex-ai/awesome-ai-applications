@@ -49,11 +49,11 @@ connected. The Twin Manager can read everything, so it never goes on a channel o
 
 1. **Ask: "Where should your twin answer, and who will it be talking to there?"** List the platforms:
    - **WhatsApp:** it answers the people and groups they choose, from their own number. Suits friends and family. Experimental.
-   - **Slack:** colleagues message it or tag it.
-   - **Google Chat:** the same, for teams on Google Workspace.
+   - **Slack:** they message it or tag it in a channel. It answers only them, the person who connected it.
+   - **Google Chat:** the same, on Google Workspace, and only for them.
    - **Web link:** anyone with the link. Suits a public persona only.
    - **Only the CatalEx app for now:** just them, to try it.
-2. **One persona per audience.** Friends on WhatsApp and colleagues on Slack need two personas, so two twins. For
+2. **One persona per audience.** Friends and colleagues need two personas, so two twins. For
    each one, make its folder, using the persona's short name:
 
    ```bash
