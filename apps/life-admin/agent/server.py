@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
+import files  # its tool opens attachments
 from kit import clock, mcp, people, store
 from kit.mcp import Refused, tool
 

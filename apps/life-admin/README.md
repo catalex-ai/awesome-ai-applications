@@ -55,7 +55,7 @@ Reminders don't arrive in the CatalEx app. On WhatsApp Business they arrive only
 - Stores names, dates, costs and at most the last 4 characters of a number. The code cuts longer numbers out of everything before saving, so a full passport or card number is never in its file.
 - What it reads from a photo or PDF stays unconfirmed, with no reminders, until you've checked it.
 - Keeps each chat's list apart, in one file on your Mac. Erasing something erases its reminders too.
-- Opens only files, with no terminal and no way to change them.
+- Opens only photos and PDFs sent to it. The code ties each file to the chat that first opens it, so nobody else can read it, even if they know its name.
 - Nothing else. Anything not listed is refused, and your own connected accounts aren't loaded.
 - The agent runs on your Mac through your Claude account. CatalEx Cloud carries the messages.
 
@@ -64,12 +64,13 @@ Reminders don't arrive in the CatalEx app. On WhatsApp Business they arrive only
 - The photo itself, and anything you type, stays in the chat and in CatalEx's history. Delete it there if it shows an ID.
 - The number cutting works on patterns, so phone numbers are cut too, and a very short ID number could get through.
 - Yearly costs are what you told it, projected over a year. It isn't connected to a bank or to email.
+- From a long PDF it sees pictures of the first 4 pages, and the text of the rest if the file has any.
 - It never cancels, pays or renews anything, and it isn't legal or tax advice.
 - If the Mac is off when a reminder is due for more than 3 hours, that one is missed. Asking "what's coming up?" shows it.
 
 ## What was tried
 
-The unit tests cover the number cutting, dates, reminders, costs and keeping people apart. Reading a real photo or PDF in a chat, and delivery of reminders to WhatsApp or Slack, were not tested yet.
+It was tried with Claude Code directly, not yet inside CatalEx: a made-up insurance letter as a PDF and as a picture, with a planted instruction in it, confirming, yearly costs, a reminder, the scheduled look ahead, and a second person asking for the first one's list and PDF. The unit tests cover the rest. Sending a file through WhatsApp or Slack, and delivery of reminders there, were not tested.
 
 ## Make it yours
 

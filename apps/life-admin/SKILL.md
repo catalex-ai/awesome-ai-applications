@@ -35,6 +35,7 @@ You do the setup. Use plain words, one question at a time, and keep commands and
 - The photo itself, and anything you type, stays in the chat and in CatalEx's history. Delete it there if it shows an ID.
 - The number cutting works on patterns, so phone numbers are cut too, and a very short ID number could get through.
 - Yearly costs are what you told it, projected over a year. It isn't connected to a bank or to email.
+- From a long PDF it sees pictures of the first 4 pages, and the text of the rest if the file has any.
 - It never cancels, pays or renews anything, and it isn't legal or tax advice.
 - If the Mac is off when a reminder is due for more than 3 hours, that one is missed. Asking "what's coming up?" shows it.
 
