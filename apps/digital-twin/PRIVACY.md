@@ -1,7 +1,12 @@
 # Privacy
 
-Everything stays on your computer. Nothing is sent anywhere except to the Claude
+Your brain stays on your computer. Nothing is sent anywhere except to the Claude
 Code you already use to talk to the agents.
+
+If you connect a twin to WhatsApp, Slack, Google Chat or a web link, the messages in
+those chats and the twin's replies also go through CatalEx Cloud and that platform.
+See the [CatalEx privacy policy](https://docs.catalex.co/privacy-policy). The brain
+itself is not uploaded.
 
 ## Modes
 
@@ -34,7 +39,7 @@ repo.
   tokens, and the held values. Manager only.
 - `privacy.yaml`: your modes.
 - `personas/<name>/`: only the facts allowed for that audience. Generated. The
-  twin reads only the active one.
+  twin reads only the active one, or the one it was made for.
 - `questions.json`, `ledger.json`, `corrections.jsonl`, `log.jsonl`: manager only.
 - `audit.html`: a report you open in a browser.
 

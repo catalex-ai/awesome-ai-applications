@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Read(./SKILL.md)"],
+    "deny": ["Edit", "Write", "Bash", "WebFetch", "WebSearch"]
+  }
+}

@@ -4,8 +4,6 @@
 
 Read-only by design. It audits, labels, and recommends. It never deletes, moves, or renames a file.
 
-First skill in Awesome AI Applications.
-
 ## Two modes
 
 **Local mode** works right now, with no accounts and no setup. Point it at a folder.
@@ -85,10 +83,16 @@ python3 -m unittest discover -s apps/drive-detox/tests -v
 
 A skill prompt is not a security boundary. Enforce read-only at the OAuth scope and permission layers too — both are covered in [references/google-drive-setup.md](references/google-drive-setup.md). Never paste credentials into chat or commit them.
 
-## Reach it through CatalEx
+## Ask it from your phone
 
-To talk to this agent from chats such as CatalEx, Slack, WhatsApp or Google
-Chat, tell the agent: "Read https://docs.catalex.co/agents/add-an-agent.md and
-onboard yourself onto CatalEx". It installs the `catalex` command if it is
-missing ([agent setup](https://docs.catalex.co/getting-started/agent-setup.md)),
-and `catalex --help` covers the rest.
+Install it first, then connect it with CatalEx from your home folder. (Its own folder is read-only, so setup can't run
+there.) Name each folder it may look at:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/connect.sh | sh -s -- --folder ~/drive-detox \
+  --name "Drive Detox" --tools Read,Glob,Grep --terminal --add-folder ~/Downloads
+```
+
+Keep this one to yourself: use the CatalEx app, or WhatsApp's "Message yourself". Anyone who can message it can ask
+what files you have, so don't give it a web link or add it to a group. The read-only guard stays in force.
+[The connection guide](../../CONNECT.md) has the steps for each platform.

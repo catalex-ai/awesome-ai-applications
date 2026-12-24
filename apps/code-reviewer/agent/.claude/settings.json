@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(./**)",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "Bash(python3 repo.py:*)"
+    ],
+    "deny": [
+      "Edit(./CLAUDE.md)",
+      "Edit(./.claude/**)"
+    ]
+  }
+}
