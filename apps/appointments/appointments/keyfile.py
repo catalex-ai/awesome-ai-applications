@@ -66,13 +66,14 @@ def dropped(text):
 
 
 def newest(since, seen=(), folder=None):
-    """A key downloaded after `since` that wasn't already tried."""
+    """A key downloaded after `since`, as (when, size, path). One already tried
+    counts again once it changes: it may have been read half written."""
     try:
-        found = [(p.lstat().st_mtime, p) for p in (folder or downloads()).glob("client_secret*.json")]
+        found = [(s.st_mtime, s.st_size, p) for p in (folder or downloads()).glob("client_secret*.json") for s in [p.lstat()]]
     except OSError:  # macOS may refuse Downloads; dragging still works
         return None
-    fresh = sorted((when, p) for when, p in found if when >= since and p not in seen)
-    return fresh[-1][1] if fresh else None
+    fresh = sorted(f for f in found if f[0] >= since and f[1] and f not in seen)
+    return fresh[-1] if fresh else None
 
 
 def wait(since, say=print, source=None, folder=None, every=2, limit=1800):
@@ -83,10 +84,10 @@ def wait(since, say=print, source=None, folder=None, every=2, limit=1800):
         found = newest(since, tried, folder)
         if found:
             try:
-                return load(found), found
+                return load(found[2]), found[2]
             except BadKey as problem:
                 tried.add(found)
-                say(f"  I found {found.name}, but: {problem} Still waiting.")
+                say(f"  I found {found[2].name}, but: {problem} Still waiting.")
         if b"\n" not in typed:
             if not watching:
                 time.sleep(every)

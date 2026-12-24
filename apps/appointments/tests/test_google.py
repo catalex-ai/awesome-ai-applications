@@ -234,6 +234,13 @@ class KeyFileTests(Case):
         os.remove(path)
         self.assertIsNone(keyfile.wait(1000, said.append, self.pipe("skip\n"), folder, every=0.05, limit=5))
 
+    def test_a_key_seen_half_written_is_read_again(self):
+        folder = self.home / "Downloads"
+        folder.mkdir()
+        self.put(content=json.dumps(GOOD)[:40], folder=folder)
+        threading.Timer(0.3, lambda: self.put(folder=folder)).start()
+        self.assertIsNotNone(keyfile.wait(0, lambda _: None, self.pipe(""), folder, every=0.05, limit=5))
+
     def test_closed_input_still_watches_downloads(self):
         folder = self.home / "Downloads"
         folder.mkdir()

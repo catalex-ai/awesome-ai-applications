@@ -523,7 +523,9 @@ class Desk:
         try:
             begin, end, mode = self._owner_target(start, self._minutes(minutes), overlap=overlap)
         except Conflict as problem:
-            return self._refuse(str(problem), free_times=[t.isoformat() for t in self.times(self.day(start))][:10])
+            wanted = self.when(start)
+            closest = sorted(self.times(wanted.date()), key=lambda t: abs(t - wanted))[:6]
+            return self._refuse(str(problem), free_times=[t.isoformat() for t in sorted(closest)])
         if customer_id:
             customer = self.people.current(customer_id)
             if not self.people.get(customer):
