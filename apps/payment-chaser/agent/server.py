@@ -304,9 +304,13 @@ def plan_reminders(number: str, first: str = "", every_days: int = 7, at: str = 
         standard = [s.format(name=invoice["name"], number=invoice["number"], amount=money(left(db, invoice)), due=f"{due:%d %b %Y}") for s in STEPS[-count:]]
         how = store.setting("payment")
         messages = [(outbox.moment(f"{start + timedelta(days=every_days * n)}T{at}"), "\n\n".join([text.strip(), *([f"How to pay: {how}"] if how else []), LAST])) for n, text in enumerate(words or standard)]
-        check_gap(db, invoice, [when for when, _ in messages])
+        times = [when for when, _ in messages]
+        check_gap(db, invoice, times)
+        for other in db.execute("SELECT id, messages FROM drafts WHERE state='waiting' AND ref=? AND about<>?", (invoice["ref"], f"invoice {invoice['id']}")).fetchall():
+            if any(too_close(when, then) for when in times for then, _ in json.loads(other["messages"])):
+                raise Refused(f"Draft {other['id']} already has a reminder to {invoice['name']} within {GAP} days of that. Choose another first date, or discard that draft.")
         shown = outbox.propose(db, invoice["ref"], f"invoice {invoice['id']}", messages, {"left": str(left(db, invoice))}, nudge=True)
-    return shown + "\nTell the owner: on WhatsApp Business a reminder more than 24 hours after they last wrote needs an approved template, or it waits until they write."
+    return shown + f"\n{invoice['name']} has connected with their code, so it can reach them.\nTell the owner: on WhatsApp Business a reminder more than 24 hours after they last wrote needs an approved template, or it waits until they write."
 
 
 def may_chase(invoice):
@@ -322,12 +326,16 @@ def sent_before(db, invoice):
     return db.execute("SELECT count(*) FROM outbox WHERE about=? AND withdrawn=0 AND id NOT IN (SELECT id FROM kit_jobs)", (f"invoice {invoice['id']}",)).fetchone()[0]
 
 
+def too_close(one, other):
+    return abs(one - other) < GAP * 86400 - 7200  # two hours of room for a clock change
+
+
 def check_gap(db, invoice, times):
     """No two reminders to one person within GAP days, whichever invoice they are about."""
     others = db.execute("SELECT due FROM outbox WHERE nudge AND withdrawn=0 AND ref=? AND NOT (about=? AND id IN (SELECT id FROM kit_jobs))", (invoice["ref"], f"invoice {invoice['id']}")).fetchall()
     for when in times:
         for other in others:
-            if abs(when - other["due"]) < GAP * 86400 - 7200:  # two hours of room for a clock change
+            if too_close(when, other["due"]):
                 raise Refused(f"{invoice['name']} already gets a reminder on {day(other['due'])}. Leave {GAP} days between reminders to one person; choose another first date.")
 
 

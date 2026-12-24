@@ -30,9 +30,9 @@ CREATE TABLE IF NOT EXISTS drafts(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, about TEXT NOT NULL, messages TEXT NOT NULL, extra TEXT NOT NULL,
   nudge INTEGER NOT NULL, made REAL NOT NULL, state TEXT NOT NULL DEFAULT 'waiting');
 CREATE TABLE IF NOT EXISTS seen(ref TEXT PRIMARY KEY, at REAL NOT NULL);
--- Runs just before a message is sent. Stops one that was withdrawn, and a nudge while an earlier one still waits for the person to write.
-CREATE TRIGGER IF NOT EXISTS stopped BEFORE INSERT ON kit_runs
-WHEN NOT EXISTS(SELECT 1 FROM kit_jobs WHERE id=NEW.job) OR EXISTS(
+-- Runs just before a message is sent. Skips a nudge while an earlier one still waits for the person to write.
+CREATE TRIGGER IF NOT EXISTS one_nudge BEFORE INSERT ON kit_runs
+WHEN EXISTS(
   SELECT 1 FROM outbox me JOIN outbox old ON old.ref=me.ref AND old.id<>me.id AND old.nudge JOIN kit_runs r ON r.job=old.id
   WHERE me.id=NEW.job AND me.nudge AND r.state='held' AND r.updated>COALESCE((SELECT at FROM seen WHERE ref=me.ref),0))
 BEGIN
@@ -120,7 +120,7 @@ def approve(draft: int) -> str:
         for when, text in messages:
             queue(db, row["ref"], row["about"], text, when, row["nudge"])
         db.execute("UPDATE drafts SET state='approved' WHERE id=?", (draft,))
-    return "Approved. It goes out at the time shown, or within a minute."
+    return "Approved, not sent yet. It goes out at the time shown, or within a minute. undelivered tells whether it arrived."
 
 
 @tool
@@ -135,12 +135,15 @@ def discard(draft: int) -> str:
 
 @tool
 def undelivered() -> str:
-    """Owner only: messages that didn't arrive or are still waiting, and why."""
+    """Owner only: messages that didn't arrive, are still waiting or are about to go out, and why."""
     people.need_owner()
     found = store.rows("""SELECT o.*, r.state, r.note FROM outbox o JOIN kit_runs r ON r.job=o.id
         WHERE o.withdrawn=0 AND o.about<>'report' AND r.state IN ('held','failed','missed','retry','quiet') ORDER BY o.id DESC LIMIT 20""")
     why = {"held": "waits until they write", "quiet": "skipped, an earlier one still waits until they write"}
-    return "\n".join(f"- {day(o['due'])}, {o['about']}: {why.get(o['state']) or o['note'] or o['state']}. \"{one_line(o['text'], 80)}\"" for o in found) or "Everything arrived."
+    leaving = store.rows("""SELECT o.* FROM outbox o JOIN kit_jobs j ON j.id=o.id LEFT JOIN kit_runs r ON r.job=o.id
+        WHERE o.about<>'report' AND j.next<=? AND r.job IS NULL ORDER BY o.id LIMIT 20""", time.time())
+    lines = [f"- {o['about']}: approved, not sent yet, goes out within a minute. \"{one_line(o['text'], 80)}\"" for o in leaving]
+    return "\n".join(lines + [f"- {day(o['due'])}, {o['about']}: {why.get(o['state']) or o['note'] or o['state']}. \"{one_line(o['text'], 80)}\"" for o in found]) or "Everything sent so far arrived."
 
 
 @tool

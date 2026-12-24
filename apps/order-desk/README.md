@@ -95,7 +95,11 @@ for 24 hours. Connect your own chat somewhere else, such as Slack or Google Chat
 
 ## What was tested
 
-In CatalEx's own chat: a CSV file as an attachment, an order with its exact total, the last item selling out, a stranger asking for someone else's order, a note asking for a discount, a cancellation, and the scheduled day sheet. Six customers buying the last two items at once is an automated test. Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
+**Tried in CatalEx's own chat:** a CSV file as an attachment, an order with its exact total, the last item selling out, a stranger asking for someone else's order, a note asking for a discount, a cancellation, and the scheduled day sheet.
+
+**Tried with Claude Code directly, with the same tools and permissions but without CatalEx:** marking an order ready, approving the message about it, a stand-in for delivery that held it, asking what didn't arrive, the customer reading that message on asking, a note asking for a free order, and the scheduled day sheet. Six customers buying the last two items at once is an automated test.
+
+Automated tests cover the rules above with a stand-in for CatalEx. Delivery through WhatsApp, Slack, Google Chat and web
 links was not tested.
 
 ## Make it yours

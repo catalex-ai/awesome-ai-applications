@@ -189,6 +189,14 @@ class ChaserTest(unittest.TestCase):
         self.assertIn("already gets a reminder", self.no("boss", "plan_reminders", number="A2", first=self.ahead(2)))
         self.ok("boss", "plan_reminders", number="A2", first=self.ahead(4), words=["Please have a look at A2."])
 
+    def test_two_drafts_for_one_person_keep_the_gap(self):
+        self.ok("boss", "add_invoice", customer="Asha Rao", number="A2", amount="9", due=self.ahead(-3))
+        self.assertIn("has connected", self.ok("boss", "plan_reminders", number="A1", first=self.ahead(1), words=["One"]))
+        self.assertIn("Draft 1 already has", self.no("boss", "plan_reminders", number="A2", first=self.ahead(3), words=["Two"]))
+        self.ok("boss", "plan_reminders", number="A2", first=self.ahead(4), words=["Two"])
+        self.ok("boss", "approve", draft=1)
+        self.ok("boss", "approve", draft=2)
+
     def test_only_one_reminder_waits_for_a_closed_window(self):
         self.plan()
         first, second, third = [j["next"] for j in self.jobs()][:3]
