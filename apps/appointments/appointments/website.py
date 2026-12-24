@@ -13,9 +13,13 @@ from .settings import Invalid
 from .terminal import NeedsPerson, Terminal
 from .tools import OWNER, Session
 
-PAGE = Path(__file__).resolve().parents[1] / "web" / "index.html"
+WEB = Path(__file__).resolve().parents[1] / "web"
+# Everything the page loads. Nothing comes from the internet.
+FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
+         "/vendor/fullcalendar.js": ("vendor/fullcalendar.js", "text/javascript"),
+         "/vendor/onest.woff2": ("vendor/onest.woff2", "font/woff2"), "/vendor/onest-ext.woff2": ("vendor/onest-ext.woff2", "font/woff2")}
 COOKIE = "appointments"
-POLICY = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+POLICY = "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -56,10 +60,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._send(200, b'<!doctype html><meta http-equiv="refresh" content="0;url=/"><title>Appointments</title>', "text/html", Set_Cookie=f"{COOKIE}={self.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000")
         if not self._allowed():
             return self._send(403, "Open this page with: appointments open".encode(), "text/plain")
-        if url.path == "/":
-            return self._send(200, PAGE.read_bytes(), "text/html")
+        if url.path in FILES:
+            name, kind = FILES[url.path]
+            return self._send(200, (WEB / name).read_bytes(), kind)
         if url.path == "/api/week":
-            return self._reply(lambda: week(query.get("from")))
+            return self._reply(lambda: week(query.get("from"), query.get("to")))
         if url.path == "/api/settings":
             return self._reply(all_settings)
         if url.path == "/api/status":
@@ -99,17 +104,31 @@ def act(body):
     return Session("owner", chat=False).call(body["tool"], body.get("arguments") or {})
 
 
-def week(first):
+def week(first, last=None):
     desk = Desk()
     with desk.open():
         start = desk.day(first) if first else desk.now().date()
         today = desk.now().date().isoformat()
-        name, timezone = desk.settings["name"], desk.settings["timezone"]
+        now, values = desk.now().astimezone(desk.tz).isoformat(), desk.settings
+        name, timezone = values["name"], values["timezone"]
     from datetime import timedelta
-    found = act({"tool": "show_bookings", "arguments": {"first_day": start.isoformat(), "last_day": (start + timedelta(days=6)).isoformat(), "include_cancelled": True}})
+    found = act({"tool": "show_bookings", "arguments": {"first_day": start.isoformat(), "last_day": last or (start + timedelta(days=6)).isoformat(), "include_cancelled": True}})
+    ahead = act({"tool": "show_bookings", "arguments": {"first_day": today, "last_day": (desk.day(today) + timedelta(days=14)).isoformat()}})["bookings"]
     ids = install.record()
-    return found | {"name": name, "timezone": timezone, "today": today, "messages": notify.recent()[:20], "service": True,
+    return found | {"name": name, "timezone": timezone, "today": today, "now": now, "hours": opening(values),
+                    "next": [b for b in ahead if not b.get("kind") and b["status"] == "confirmed" and (b.get("day_only") or b["start"] > now)][:8], "messages": notify.recent()[:20], "service": True,
                     "storage": ids.get("storage", "file"), "test_number": ids.get("test_number"), "number": ids.get("number")}
+
+
+def opening(values):
+    """When the business is open, as the calendar shows it."""
+    (start, close), spans = values["hours"], []
+    begin = start
+    for a, b in sorted(values["breaks"]):
+        spans.append([begin, a])
+        begin = b
+    return {"days": values["days"], "open": start, "close": close, "spans": [s for s in [*spans, [begin, close]] if s[0] < s[1]],
+            "per_day": values["mode"] == "per-day", "duration": values["duration"]}
 
 
 def all_settings():

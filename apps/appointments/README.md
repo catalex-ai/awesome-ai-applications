@@ -10,7 +10,9 @@ who sees people by appointment.
 - **Can't make it?** Say *"I can't do 3 to 5 tomorrow"*. Everyone booked then moves to their next free
   time, is told in their own chat, and can pick another.
 - **Customers get a reminder** the day before.
-- **A website on your Mac** shows the week and every setting.
+- **A website on your Mac** shows your calendar. Drag a booking to move it, drag its edge to change
+  its length, click it for the details, or click an empty time to book someone. Customers are told by
+  themselves. Every setting is there too.
 
 ## Install
 
@@ -100,3 +102,7 @@ python3 evals/run.py                          # real conversations on Claude Hai
 APPOINTMENTS_SOURCE="$PWD" ./install.sh       # install this copy
 APPOINTMENTS_REF=my-branch ./install.sh       # install a branch
 ```
+
+The calendar grid is [FullCalendar](https://fullcalendar.io) (MIT) and the typeface is
+[Onest](https://github.com/simpals/onest) (OFL). Both are in `web/vendor`, so the website loads nothing
+from the internet.
