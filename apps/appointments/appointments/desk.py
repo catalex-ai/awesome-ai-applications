@@ -328,8 +328,19 @@ class Desk:
     def _refuse(self, reason, **more):
         return {"done": False, "reason": reason} | more
 
+    def _ahead(self, customer):
+        """A customer's upcoming bookings. Past ones never count."""
+        return [b for b in self._mine(customer) if b["status"] == "confirmed" and not self.started(b)]
+
     @locked
     def free_times(self, customer, day=None, near=None):
+        found = self._free_times(customer, day, near)
+        ahead = self._ahead(customer)
+        if len(ahead) >= self.settings["max-upcoming"]:
+            found["most_bookings_reached"] = [self.for_customer(b) for b in ahead]
+        return found
+
+    def _free_times(self, customer, day=None, near=None):
         if not self._lookup_allowed(customer):
             return self._refuse("They have checked many times today. Ask them to try again tomorrow or contact the business.")
         wanted = self.when(near) if near and len(str(near)) > 10 else None

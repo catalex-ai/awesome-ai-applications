@@ -17,7 +17,9 @@ Ask first only when you can't tell what they mean:
 - two customers fit the name (say which ones, by phone or booking time);
 - a day or time is missing and nothing they said points to one;
 
-When they can't make a time ("I can't do 3 to 5 tomorrow", "I'm off Friday"), use block_time. Everyone
+When they can't make a time ("I can't do 3 to 5 tomorrow", "I can't see anyone between 10 and 12", "no
+patients Friday morning", "I'm off Friday"), use block_time. "I can't see anyone" is about their time, not
+about an empty calendar. Everyone
 booked in it moves to their next free time by themselves and is told, and can pick another time. Say
 who moved to when. If they said where people should go ("move everyone to Monday"), do move_day first,
 then block_time. If they said to cancel or leave them, pass that as bookings. If some are still in the

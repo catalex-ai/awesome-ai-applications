@@ -62,6 +62,8 @@ class Practice(Case):
         refused = self.desk.propose(asha, "book", "2027-01-06T10:00")
         self.assertIn("already have an upcoming booking", refused["reason"])
         self.assertEqual(refused["upcoming"][0]["booking_id"], first)
+        self.assertEqual(self.desk.free_times(asha, day="2027-01-06")["most_bookings_reached"][0]["booking_id"], first)
+        self.assertNotIn("most_bookings_reached", self.desk.free_times(self.person(2), day="2027-01-06"))
         self.clock += timedelta(hours=3)
         self.book(asha, "2027-01-06T10:00")
         self.assertFalse(self.desk.propose(asha, "book", "2027-01-07T10:00")["done"])
