@@ -16,6 +16,8 @@ from .tools import OWNER, Session
 WEB = Path(__file__).resolve().parents[1] / "web"
 # Everything the page loads. Nothing comes from the internet.
 FILES = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
+         "/ui.js": ("ui.js", "text/javascript"), "/settings.js": ("settings.js", "text/javascript"),
+         "/vendor/flatpickr.js": ("vendor/flatpickr.js", "text/javascript"), "/vendor/flatpickr.css": ("vendor/flatpickr.css", "text/css"),
          "/vendor/fullcalendar.js": ("vendor/fullcalendar.js", "text/javascript"),
          "/vendor/onest.woff2": ("vendor/onest.woff2", "font/woff2"), "/vendor/onest-ext.woff2": ("vendor/onest-ext.woff2", "font/woff2")}
 COOKIE = "appointments"
@@ -110,13 +112,14 @@ def week(first, last=None):
         start = desk.day(first) if first else desk.now().date()
         today = desk.now().date().isoformat()
         now, values = desk.now().astimezone(desk.tz).isoformat(), desk.settings
+        reachable = [p["phone"] for p in desk.people.all().values() if p.get("ref") and p.get("phone")]
         name, timezone = values["name"], values["timezone"]
     from datetime import timedelta
     found = act({"tool": "show_bookings", "arguments": {"first_day": start.isoformat(), "last_day": last or (start + timedelta(days=6)).isoformat(), "include_cancelled": True}})
     ahead = act({"tool": "show_bookings", "arguments": {"first_day": today, "last_day": (desk.day(today) + timedelta(days=14)).isoformat()}})["bookings"]
     ids = install.record()
     return found | {"name": name, "timezone": timezone, "today": today, "now": now, "hours": opening(values),
-                    "next": [b for b in ahead if not b.get("kind") and b["status"] == "confirmed" and (b.get("day_only") or b["start"] > now)][:8], "messages": notify.recent()[:20], "service": True,
+                    "next": [b for b in ahead if not b.get("kind") and b["status"] == "confirmed" and (b.get("day_only") or b["start"] > now)][:8], "reachable": reachable, "messages": notify.recent()[:20], "service": True,
                     "storage": ids.get("storage", "file"), "test_number": ids.get("test_number"), "number": ids.get("number")}
 
 
@@ -133,7 +136,7 @@ def opening(values):
 
 def all_settings():
     values = settings.load()
-    return {"settings": [{"key": k, "label": spec[0], "group": spec[3], "value": settings.show(k, values[k]), "long": isinstance(spec[1], list) and k not in ("days", "hours", "breaks") or k == "about"}
+    return {"settings": [{"key": k, "label": spec[0], "group": spec[3], "value": settings.show(k, values[k]), "raw": values[k], "long": isinstance(spec[1], list) and k not in ("days", "hours", "breaks") or k == "about"}
                          for k, spec in settings.SPEC.items()], "test_number": install.record().get("test_number", ""), "storage": install.record().get("storage", "file")}
 
 

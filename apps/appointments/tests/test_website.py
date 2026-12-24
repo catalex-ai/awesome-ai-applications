@@ -106,6 +106,6 @@ class WebsiteTests(Case):
         self.assertEqual(hours["spans"], [["09:00", "13:00"], ["14:00", "16:30"]])
 
     def test_the_page_never_builds_html_from_data(self):
-        page = (APP / "web/index.html").read_text() + (APP / "web/app.js").read_text()
+        page = (APP / "web/index.html").read_text() + "".join((APP / "web" / f"{n}.js").read_text() for n in ("ui", "settings", "app"))
         for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "http://", "https://"):
-            self.assertNotIn(unsafe, page)
+            self.assertNotIn(unsafe, page.replace("http://www.w3.org/2000/svg", ""))
