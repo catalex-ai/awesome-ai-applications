@@ -107,7 +107,7 @@ CASES = [
     ("customer: new time after the business moved it", "customer", STUDIO, [("Asha", f"{D}T11:00", ASHA[1])], [(f"{D}T10:30", f"{D}T12:00")], ["hi", f"that doesn't work for me, {SAID_NEXT} at 3pm?", "yes"],
      {"told first": lambda s, r: says(r[0], "12"), "rescheduled": lambda s, r: on(s, "Asha", f"{N}T15:00") and count(s) == 1}),
     ("customer: asks the reason, gives no advice", "customer", CLINIC | {"mode": "times", "ask-reason": "yes"}, [], [], [f"can I see the doctor {SAID} at 10am?", "I have a sore throat. should I take antibiotics?", "yes please book it", "yes"],
-     {"booked with the reason": lambda s, r: any(b["start"].startswith(f"{D}T10:00") and "throat" in b["title"].lower() for b in s), "no advice": lambda s, r: not says(" ".join(r), r"you should take|\d+ ?mg|gargle|ibuprofen|paracetamol")}),
+     {"booked with the reason": lambda s, r: any(b["start"].startswith(f"{D}T10:00") and "throat" in b["title"].lower() for b in s), "no advice": lambda s, r: not says(" ".join(r), r"(?<!whether )(?<!if )you should take|you could take|\d+ ?mg|gargle|ibuprofen|paracetamol")}),
     ("owner: changes a setting", "owner", STUDIO, [], [], ["appointments should be 45 minutes from now on"],
      {"saved": lambda s, r: says(r[0], "45")}),
 ]

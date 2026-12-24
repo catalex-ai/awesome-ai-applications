@@ -425,7 +425,10 @@ class Desk:
             details["new"] = self.say({"start": checked[0].isoformat(), "mode": self.settings["mode"]})
         if action == "cancel" and self._late(booking):
             details["warning"] = "Cancelling this late counts like a missed booking. Tell them before they say yes."
-        return {"done": False, "needs_their_yes_to": details, "proposal_id": proposal}
+        if action == "book" and self.settings["ask-reason"] == "yes" and not reason:
+            details["reason"] = "None passed. If they said what it's for, prepare it again with reason before you confirm."
+        return {"done": False, "needs_their_yes_to": details, "proposal_id": proposal,
+                "next": "If you asked them about exactly this and they answered yes, call confirm now, without asking again. Asking for it is not that yes: then ask once, and wait for their answer."}
 
     def _check(self, customer, action, start, booking):
         if booking:

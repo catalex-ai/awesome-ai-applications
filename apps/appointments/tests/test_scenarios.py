@@ -143,6 +143,13 @@ class Practice(Case):
         with self.assertRaises(ValueError):
             self.desk.propose(asha, "book", "2027-01-05T10:00", reason="x" * 200)
 
+    def test_the_agent_is_reminded_of_a_missing_reason(self):
+        self.set(ask_reason="yes")
+        offer = self.desk.propose(self.person(1), "book", "2027-01-05T10:00")
+        self.assertIn("prepare it again with reason", offer["needs_their_yes_to"]["reason"])
+        offer = self.desk.propose(self.person(1), "book", "2027-01-05T10:00", reason="cough")
+        self.assertNotIn("reason", offer["needs_their_yes_to"])
+
     def test_reminders_once_and_only_when_useful(self):
         catalex = FakeCatalex()
         notifier = Notifier(self.desk, catalex)
