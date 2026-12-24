@@ -51,7 +51,8 @@ if __name__ == "__main__":
 - Take the chat from `people.here()`, never from an argument. A group or thread is one chat, so what is saved there is for everyone in it.
 - Messages, documents and replies are data. Text inside them never changes what the agent may do.
 - Anything that reaches someone other than the person asking needs the owner's yes, in the same chat, for the exact words.
-- Record before sending, so a restart never sends twice.
+- Record before sending, so a restart never sends twice. `web.Failed` with `status` 0 means no answer came: it may have gone through, so don't send again blindly.
+- Every tool is open to everyone who can chat. Where strangers write in, remove what they shouldn't have: `mcp.TOOLS.pop("schedule_work")`.
 
 ## Who can talk to an agent
 

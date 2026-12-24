@@ -11,6 +11,8 @@ LIMIT = 20_000_000
 
 
 class Failed(Refused):
+    """status is the HTTP answer; 0 means no answer, so a change may or may not have happened."""
+
     def __init__(self, text, status=0):
         super().__init__(text)
         self.status = status

@@ -34,7 +34,7 @@ def call(method, as_user=False, **fields):
     reply = web.ask("Slack", "POST", API + method, {"Authorization": f"Bearer {token}"}, form=form)
     if not reply.get("ok"):
         code = str(reply.get("error", "unknown"))
-        raise web.Failed(WHY.get(code, f"Slack refused that ({code})."))
+        raise web.Failed(WHY.get(code, f"Slack refused that ({code})."), 200)
     return reply
 
 
@@ -49,31 +49,31 @@ def pages(method, key, most=1000, **fields):
     return found[:most]
 
 
-def people():
+def people(as_user=False):
     """{user id: name} of the workspace's real, active members."""
-    return {u["id"]: (u.get("profile") or {}).get("display_name") or u.get("real_name") or u["name"] for u in pages("users.list", "members", 5000)
+    return {u["id"]: (u.get("profile") or {}).get("display_name") or u.get("real_name") or u["name"] for u in pages("users.list", "members", 5000, as_user=as_user)
             if not (u.get("deleted") or u.get("is_bot") or u["id"] == "USLACKBOT")}
 
 
-def post(channel, text, thread=None):
+def post(channel, text, thread=None, as_user=False):
     """Post and return the message's ts. A user id as the channel is a direct message."""
     if channel.startswith("U") or channel.startswith("W"):
-        channel = call("conversations.open", users=channel)["channel"]["id"]
-    sent = call("chat.postMessage", channel=channel, text=text, thread_ts=thread, unfurl_links=False)
+        channel = call("conversations.open", as_user, users=channel)["channel"]["id"]
+    sent = call("chat.postMessage", as_user, channel=channel, text=text, thread_ts=thread, unfurl_links=False)
     return sent["channel"], sent["ts"]
 
 
-def replies(channel, ts, after=None):
-    return [m for m in pages("conversations.replies", "messages", channel=channel, ts=ts, oldest=after) if m["ts"] != ts]
+def replies(channel, ts, after=None, as_user=False):
+    return [m for m in pages("conversations.replies", "messages", as_user=as_user, channel=channel, ts=ts, oldest=after) if m["ts"] != ts]
 
 
-def history(channel, after=None):
+def history(channel, after=None, as_user=False):
     """Messages after a ts, oldest first."""
-    return sorted(pages("conversations.history", "messages", channel=channel, oldest=after), key=lambda m: float(m["ts"]))
+    return sorted(pages("conversations.history", "messages", as_user=as_user, channel=channel, oldest=after), key=lambda m: float(m["ts"]))
 
 
-def link(channel, ts):
-    return call("chat.getPermalink", channel=channel, message_ts=ts)["permalink"]
+def link(channel, ts, as_user=False):
+    return call("chat.getPermalink", as_user, channel=channel, message_ts=ts)["permalink"]
 
 
 def needs():

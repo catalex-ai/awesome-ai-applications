@@ -190,6 +190,8 @@ def think(agent, job):
 def run(agent, job, now):
     due = job["next"]
     with store.change() as db:
+        if not db.execute("SELECT 1 FROM kit_jobs WHERE id=? AND next=?", (job["id"], due)).fetchone():
+            return "cancelled"
         db.execute("INSERT OR IGNORE INTO kit_runs(job,due,state,updated) VALUES(?,?,'started',?)", (job["id"], due, now))
         record = db.execute("SELECT * FROM kit_runs WHERE job=? AND due=?", (job["id"], due)).fetchone()
         db.execute("UPDATE kit_runs SET tries=tries+1, updated=? WHERE job=? AND due=?", (now, job["id"], due))
@@ -202,7 +204,9 @@ def run(agent, job, now):
                 text = think(agent, job)
                 with store.change() as db:  # keep the words, so a retry sends the same ones
                     db.execute("UPDATE kit_runs SET text=? WHERE job=? AND due=?", (text, job["id"], due))
-            if text.strip(" .") == QUIET:
+            if not store.one("SELECT 1 FROM kit_jobs WHERE id=?", job["id"]):  # cancelled while the agent was thinking
+                state = "cancelled"
+            elif text.strip(" .") == QUIET:
                 state = "quiet"
             else:
                 sent = catalex("messages", "send", "--agent", agent["id"], "--to", job["ref"], "--text", text,

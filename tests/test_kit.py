@@ -161,6 +161,37 @@ class ClockTest(KitTest):
             db.execute("UPDATE kit_jobs SET next=? WHERE id=2", (time.time() - clock.GRACE - 60,))
         self.assertEqual(self.tick({}), [(2, "missed")])
 
+    def test_a_job_cancelled_during_a_run_is_not_sent(self):
+        for text in ("one", "two"):
+            self.ok("remind", text=text, when="2099-01-01T09:00")
+        self.later()
+        (store.HOME / "data/agent.json").write_text(json.dumps(AGENT))
+        sent = []
+
+        def fake(*words, **_):
+            sent.append(words)
+            self.ok("unschedule", number=2)
+            return {"status": "delivered"}
+        with mock.patch.object(clock, "catalex", fake):
+            self.assertEqual(clock.tick_home(), [(1, "delivered"), (2, "cancelled")])
+        self.assertEqual(len(sent), 1)
+
+    def test_work_cancelled_while_thinking_is_not_sent(self):
+        self.ok("schedule_work", request="brief me", at="09:00")
+        self.later()
+        (store.HOME / "data/agent.json").write_text(json.dumps(AGENT))
+
+        def think(*_):
+            self.ok("unschedule", number=1)
+            return "hello"
+        with mock.patch.object(clock, "think", think), mock.patch.object(clock, "catalex", side_effect=AssertionError("sent")):
+            self.assertEqual(clock.tick_home(), [(1, "cancelled")])
+
+    def test_numbers_are_never_reused(self):
+        self.ok("remind", text="one", when="2099-01-01T09:00")
+        self.ok("unschedule", number=1)
+        self.assertTrue(self.ok("remind", text="two", when="2099-01-01T09:00").startswith("#2 "))
+
     def test_answers_are_read_in_both_shapes(self):
         answer, done = {"kind": "message", "text": "hi", "final": True}, {"payload": {"schema": "relay.turn.v1", "state": "completed"}}
         for payload in (answer, {"response": answer, "reply_to": "x"}):
