@@ -178,6 +178,9 @@ class BrainTest(unittest.TestCase):
         for bad in ("2026-99-01", "--output=x", "nope"):
             self.refused("changes", since=bad)
 
+    def test_general_scheduling_is_not_offered(self):
+        self.assertFalse({"remind", "schedule_work"} & set(mcp.TOOLS))
+
     def test_other_people_get_nothing(self):
         self.ok("save_note", kind="decision", text="We only sell tea.", files=["README.md"])
         calls = {"overview": {}, "search": {"question": "tea"}, "find_text": {"text": "tea"}, "read_code": {"path": "README.md"}, "why": {"path": "README.md", "first": 1, "last": 1},

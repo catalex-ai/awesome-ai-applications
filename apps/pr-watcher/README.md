@@ -68,7 +68,7 @@ Your Mac needs to be on for it to answer.
 
 ## What was tried
 
-The tests run it against a pretend GitHub, including limits, repeats and failed posts. In the CatalEx app it started watching a real public repository without a key, but reached GitHub's hourly limit before its first review, so it now asks for less at a time. Its tools then read a real pull request from start to finish outside CatalEx. A review written by the agent, checks at set times, posting a comment, private repositories and delivery to Slack or WhatsApp have been tried only against the pretend GitHub, or not at all.
+The tests run it against a pretend GitHub, including limits, repeats and failed posts. In the CatalEx app it started watching a real public repository without a key. With Claude Code directly, and a pretend GitHub, it found the planted payment bugs, ignored text telling it to approve, posted one approved comment, refused someone who wasn't the owner and ran its checks at set times. Its tools also read a real public pull request. Posting on the real GitHub, private repositories and delivery to Slack or WhatsApp weren't tried.
 
 ## Make it yours
 

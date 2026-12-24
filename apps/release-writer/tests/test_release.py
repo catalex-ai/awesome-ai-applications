@@ -168,6 +168,9 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(store.rows("SELECT * FROM releases"), [])
         self.assertIn("from v1.0", self.ok("start_release", name="v1.1", start="v1.0", end="main"))
 
+    def test_general_scheduling_is_not_offered(self):
+        self.assertFalse({"remind", "schedule_work", "scheduled", "unschedule"} & set(mcp.TOOLS))
+
     def test_other_people_get_nothing(self):
         r = {"release": "v1"}
         calls = {"start_release": {"name": "v1"}, "read_item": r | {"item": "#1"}, "write_lines": r | {"lines": []}, "show_release": {}, "save_draft": r, "mark_released": r,

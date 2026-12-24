@@ -61,7 +61,7 @@ Your Mac needs to be on for it to answer.
 
 ## What was tried
 
-The tests run it on small repositories made for them, with merges, squashes, reverts and later work. In the CatalEx app it wrote a release for a sample shop, asked about the unclear changes and ignored a commit message that told it what to write.
+The tests run it on small repositories made for them, with merges, squashes, reverts and later work. In the CatalEx app it wrote a release for a sample shop, asked about the unclear changes and ignored a commit message that told it what to write. With Claude Code directly, outside CatalEx, it also marked that release as out, started the next one from there, and refused someone who wasn't the owner.
 
 ## Make it yours
 

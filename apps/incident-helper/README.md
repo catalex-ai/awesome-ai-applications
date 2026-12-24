@@ -72,7 +72,7 @@ Your Mac needs to be on for it to answer.
 
 ## What was tried
 
-The tests use made-up logs, a small repository and a pretend Slack. In the CatalEx app it was given a sample outage, a log with a password in it and a log line that tried to give it orders. A real Slack workspace, attaching a log in a chat, and checks at set times were not tried there.
+The tests use made-up logs, a small repository and a pretend Slack. In the CatalEx app it was given a sample outage, a log with a password in it and a log line that tried to give it orders, and drafted the write-up. With Claude Code directly, outside CatalEx, it read an attached log and refused someone who wasn't the owner. A real Slack workspace and looking for alerts at set times weren't tried.
 
 ## Make it yours
 

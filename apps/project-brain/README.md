@@ -60,7 +60,7 @@ Your Mac needs to be on for it to answer.
 
 ## What was tried
 
-The tests run it on small repositories made for them: new commits, a teammate's push, stopped updates, traps set in a repository's git settings, and other people asking. It was also run on a large public project, and in the CatalEx app with a sample shop. The daily update was set up there, but not yet run, and delivery to Slack or WhatsApp wasn't tried.
+The tests run it on small repositories made for them: new commits, a teammate's push, stopped updates, traps set in a repository's git settings, and other people asking. Reading a large public project was tried too. In the CatalEx app it answered questions about a sample shop, kept and corrected a note, and refused someone who wasn't the owner. Its daily update was tried with Claude Code directly, outside CatalEx. Delivery to Slack or WhatsApp wasn't tried.
 
 ## Make it yours
 

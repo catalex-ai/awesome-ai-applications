@@ -10,6 +10,9 @@ import repo
 from kit import clock, library, mcp, people, slack, store
 from kit.mcp import Refused
 
+for name in ("remind", "schedule_work"):  # anyone in a chat could use these; this app plans its own work, for the owner only
+    mcp.TOOLS.pop(name, None)
+
 store.tables("""
 CREATE TABLE IF NOT EXISTS incidents(
   id INTEGER PRIMARY KEY, title TEXT NOT NULL, alert TEXT NOT NULL, started REAL NOT NULL, opened REAL NOT NULL, closed REAL,
