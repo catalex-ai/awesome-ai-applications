@@ -1,5 +1,6 @@
 """Categories, personas, rules, active persona, relation dictionary."""
 import json
+import os
 import shutil
 
 from . import store
@@ -108,6 +109,13 @@ def set_active(slug):
 
 
 def active() -> str:
+    """The persona this twin answers with. A twin made for one audience has
+    TWIN_PERSONA set and never falls back to another persona."""
+    pinned = os.environ.get("TWIN_PERSONA")
+    if pinned is not None:
+        if persona(pinned) is None:
+            raise NoActivePersona(pinned or "TWIN_PERSONA is empty")
+        return pinned
     p = store.active_path()
     slug = p.read_text(encoding="utf-8").strip() if p.exists() else ""
     if not slug or persona(slug) is None:

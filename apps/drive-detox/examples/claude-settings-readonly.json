@@ -1,6 +1,16 @@
 {
   "_comment": "Copy to .claude/settings.json in the project you run Drive Detox from. The hook is the real boundary: it allows only the skill's read-only scripts and blocks everything else, including shell redirection. The deny list below is a second layer. Replace google_drive with the server name as 'claude mcp list' prints it, keeping its capitals and dashes.",
   "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash(python3 .claude/skills/drive-detox/scripts/detox.py:*)",
+      "Bash(python3 .claude/skills/drive-detox/scripts/scan_local.py:*)",
+      "Bash(python3 .claude/skills/drive-detox/scripts/analyze_inventory.py:*)",
+      "Bash(python3 .claude/skills/drive-detox/scripts/drive_inventory.py:*)",
+      "Bash(python3 .claude/skills/drive-detox/scripts/check_deny_rules.py:*)"
+    ],
     "deny": [
       "Write",
       "Edit",

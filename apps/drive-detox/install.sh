@@ -38,6 +38,11 @@ if [ -f "$SETTINGS" ]; then
 fi
 cp "$SOURCE/examples/claude-settings-readonly.json" "$SETTINGS"
 
+# Instructions for the agent itself, so it also works when a chat app starts it.
+if [ ! -f "$TARGET/CLAUDE.md" ]; then
+  cp "$SOURCE/examples/agent-instructions.md" "$TARGET/CLAUDE.md"
+fi
+
 echo "Checking the read-only guard is in place"
 printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"rm -rf /"}}' \
   | python3 "$TARGET/.claude/skills/$SKILL/hooks/readonly_guard.py" >/dev/null 2>&1 \

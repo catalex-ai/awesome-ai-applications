@@ -1,6 +1,6 @@
 # Digital Twin
 
-A personal brain that answers as you. Everything runs on your computer.
+A personal brain that answers as you. It lives on your computer, and you choose who can talk to it.
 
 You get two agents that share one folder:
 
@@ -10,7 +10,8 @@ You get two agents that share one folder:
 - **Twin.** Other people talk to it. It answers as you, in the first person, from
   the facts you have allowed for that audience. It can only read.
 
-It is a hobby project for one person, not a product. No server, no account.
+It is a hobby project for one person, not a product. It needs no server or account unless you connect the twin
+to a chat platform.
 
 ## How it works
 
@@ -109,10 +110,14 @@ conflicts. It never shows held values.
 - `brainkit/`: the code behind them
 - `templates/`: starting soul, voice, rules and contract
 
-## Reach it through CatalEx
+## Put your twin on WhatsApp, Slack and more
 
-To talk to this agent from chats such as CatalEx, Slack, WhatsApp or Google
-Chat, tell the agent: "Read https://docs.catalex.co/agents/add-an-agent.md and
-onboard yourself onto CatalEx". It installs the `catalex` command if it is
-missing ([agent setup](https://docs.catalex.co/getting-started/agent-setup.md)),
-and `catalex --help` covers the rest.
+Once a persona has some facts and you like how the twin answers, tell Claude Code in this folder:
+
+> Read SKILL.md and connect my twin.
+
+It asks where, and who will be there. Each audience gets its own twin, locked to one persona: Personal for
+friends on WhatsApp, Professional for colleagues on Slack. The Twin Manager is never connected, because it can read
+everything. [The connection guide](../../CONNECT.md) compares the platforms.
+
+The brain stays on your Mac. The messages people send and the twin's replies go through CatalEx Cloud.

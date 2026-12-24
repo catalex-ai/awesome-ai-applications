@@ -40,7 +40,7 @@ def ask(q: str) -> dict:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):
-        print(json.dumps({"commands": sorted(COMMANDS) + ["ask"]}))
+        print(json.dumps({"commands": sorted(COMMANDS) + ["ask", "twin"]}))
         return 0
     cmd, rest = argv[0].replace("_", "-"), argv[1:]
     try:
@@ -52,6 +52,9 @@ def main(argv: list[str] | None = None) -> int:
             from . import foils
             out = foils.generate()
             out["rebuilt"] = rebuild()
+        elif cmd == "twin":
+            from . import twins
+            out = twins.make(*rest)
         elif cmd in COMMANDS:
             fn = COMMANDS[cmd]
             args, kw = [], {}
@@ -75,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
                 kw["question_id"] = kw.pop("qid")
             out = fn(*args, **kw)
         else:
-            out = {"error": f"unknown command: {cmd}", "commands": sorted(COMMANDS) + ["ask"]}
+            out = {"error": f"unknown command: {cmd}", "commands": sorted(COMMANDS) + ["ask", "twin"]}
     except (ImportError, TypeError, json.JSONDecodeError) as e:
         out = {"error": f"{type(e).__name__}: {e}"}
     print(json.dumps(out, ensure_ascii=False, indent=1, default=str))

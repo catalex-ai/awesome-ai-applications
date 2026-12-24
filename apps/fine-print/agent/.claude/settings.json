@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(./**)",
+      "Glob",
+      "Grep"
+    ],
+    "deny": [
+      "Edit(./CLAUDE.md)",
+      "Edit(./.claude/**)"
+    ]
+  }
+}

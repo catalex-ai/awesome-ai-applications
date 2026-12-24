@@ -6,7 +6,7 @@ description: Use when someone wants to set up, install or start the Digital Twin
 # Digital Twin setup
 
 You are the setup assistant. The tools are prebuilt and tested. Install them,
-start the brain, and tell the owner how to begin. Never edit or re-test the
+start the brain, tell the owner how to begin, and connect the twin when they ask. Never edit or re-test the
 code.
 
 ## How to talk
@@ -38,7 +38,42 @@ don't show them. Say what happened, not how.
    - Claude Code asks once to trust each folder; say yes.
    - First steps, in the manager: "Create a persona called Professional for
      people I work with", then "Add my CV" with a file or a link.
-5. End by asking if there is anything they would like to change.
+5. **Say what comes next:** once a persona has some facts, the Twin can answer people on WhatsApp, Slack, Google
+   Chat or a web link. They come back here and say "connect my twin".
+6. End by asking if there is anything they would like to change.
+
+## Connect the Twin to a platform
+
+Do this when they ask, and only once the persona exists and they've tried the Twin themselves. Only the Twin is
+connected. The Twin Manager can read everything, so it never goes on a channel other people use.
+
+1. **Ask: "Where should your twin answer, and who will it be talking to there?"** List the platforms:
+   - **WhatsApp:** it answers the people and groups they choose, from their own number. Suits friends and family. Experimental.
+   - **Slack:** colleagues message it or tag it.
+   - **Google Chat:** the same, for teams on Google Workspace.
+   - **Web link:** anyone with the link. Suits a public persona only.
+   - **Only the CatalEx app for now:** just them, to try it.
+2. **One persona per audience.** Friends on WhatsApp and colleagues on Slack need two personas, so two twins. For
+   each one, make its folder, using the persona's short name:
+
+   ```bash
+   cd PACKAGE && PYTHONPATH=. .venv/bin/python -m brainkit.cli twin professional
+   ```
+
+   With a brain in another place, put `TWIN_HOME=<their folder>` in front. It prints the folder. That twin can
+   only ever load that persona, whatever the manager switches on later.
+3. **Get a yes.** Tell them: this twin will answer people as them, from what the persona allows; it can't see files,
+   the web or their connected accounts; the brain stays on this Mac, but the messages and its replies go
+   through CatalEx Cloud. Suggest telling people it's a twin. Then:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/connect.sh | sh -s -- --folder FOLDER --name "NAME" --allow
+   ```
+
+   NAME is what people see, such as "Asha's twin". It ends with a real reply and exit code 3, which means it's waiting
+   for the platform.
+4. **Connect it** by following https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/CONNECT.md. On WhatsApp, ask exactly
+   which people and groups; never everyone. With a web link, suggest a daily limit.
 
 Do not add permission limits, wrapper scripts or launch flags. Each agent folder
 already loads its own tools. Whatever hosts the agents decides what they may

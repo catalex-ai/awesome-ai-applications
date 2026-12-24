@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(./**)",
+      "Glob",
+      "Grep",
+      "Bash(python3 table.py:*)"
+    ],
+    "deny": [
+      "Edit(./CLAUDE.md)",
+      "Edit(./.claude/**)"
+    ]
+  }
+}

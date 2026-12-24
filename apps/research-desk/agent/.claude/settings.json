@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(./**)",
+      "WebSearch",
+      "WebFetch"
+    ],
+    "deny": [
+      "Edit(./CLAUDE.md)",
+      "Edit(./.claude/**)"
+    ]
+  }
+}
