@@ -14,8 +14,8 @@ The skill does the work. You do three things, and only three, because no softwar
 
 ```bash
 mkdir -p ~/detox/.claude/skills
-cp -R ~/Downloads/everyday-skills/skills/drive-detox ~/detox/.claude/skills/drive-detox
-cp ~/Downloads/everyday-skills/skills/drive-detox/examples/claude-settings-readonly.json ~/detox/.claude/settings.json
+cp -R ~/Downloads/awesome-ai-applications/apps/drive-detox ~/detox/.claude/skills/drive-detox
+cp ~/Downloads/awesome-ai-applications/apps/drive-detox/examples/claude-settings-readonly.json ~/detox/.claude/settings.json
 ```
 
 To open Terminal: `Cmd + Space`, type `Terminal`, press Return. Paste the whole block, press Return once.
@@ -25,7 +25,7 @@ The third line is the safety net — it tells Claude Code the file-writing tools
 Don't have the repo yet?
 
 ```bash
-cd ~/Downloads && git clone https://github.com/catalex-ai/everyday-skills.git
+cd ~/Downloads && git clone https://github.com/catalex-ai/awesome-ai-applications.git
 ```
 
 ---
@@ -80,8 +80,8 @@ Ask Claude:
 Or run them yourself:
 
 ```bash
-cd ~/Downloads/everyday-skills
-python3 -m unittest discover -s skills/drive-detox/tests
+cd ~/Downloads/awesome-ai-applications
+python3 -m unittest discover -s apps/drive-detox/tests
 ```
 
 The last lines should read `Ran 116 tests` and `OK`. That includes a test that scans a folder and then proves nothing in it changed, a test that proves no file is opened when hashing is off, tests proving the Drive code refuses a credential that could write, and tests for the Drive-over-MCP path that run without any Drive connection.
@@ -109,14 +109,14 @@ Don't trust a report you can't check. Open the folder in Finder and compare the 
 One command, if you prefer the terminal:
 
 ```bash
-cd ~/Downloads/everyday-skills
-python3 skills/drive-detox/scripts/detox.py --target ~/Downloads
+cd ~/Downloads/awesome-ai-applications
+python3 apps/drive-detox/scripts/detox.py --target ~/Downloads
 ```
 
 Add `--target auto` to find your Google Drive, `--older-than-days 365` for a one-year cutoff, `--save ~/Desktop/report.txt` to keep a copy. To see what's set up on your machine:
 
 ```bash
-python3 skills/drive-detox/scripts/detox.py --diagnose
+python3 apps/drive-detox/scripts/detox.py --diagnose
 ```
 
 ---

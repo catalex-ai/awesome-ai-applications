@@ -11,8 +11,8 @@ Everything below is read-only: the scripts open files to measure and checksum th
 From the repository root:
 
 ```bash
-cd ~/Downloads/everyday-skills
-python3 -m unittest discover -s skills/drive-detox/tests -v
+cd ~/Downloads/awesome-ai-applications
+python3 -m unittest discover -s apps/drive-detox/tests -v
 ```
 
 Expect the last lines to read:
@@ -28,8 +28,8 @@ OK
 ## 2. The canned example (10 seconds)
 
 ```bash
-python3 skills/drive-detox/scripts/analyze_inventory.py \
-  skills/drive-detox/examples/inventory.json --older-than-days 730
+python3 apps/drive-detox/scripts/analyze_inventory.py \
+  apps/drive-detox/examples/inventory.json --older-than-days 730
 ```
 
 Expect JSON with `"file_count": 3`, one entry under `exact_duplicate_groups` (the two 50 MB videos sharing a checksum), and `"unknown_size_count": 1` (the Google Doc, which has no binary size).
@@ -39,10 +39,10 @@ Expect JSON with `"file_count": 3`, one entry under `exact_duplicate_groups` (th
 Start with something small, like Downloads. The inventory holds real file names, so write it to `/tmp`, never into the repository.
 
 ```bash
-python3 skills/drive-detox/scripts/scan_local.py ~/Downloads \
+python3 apps/drive-detox/scripts/scan_local.py ~/Downloads \
   --output /tmp/inventory.json --skip-report /tmp/skipped.json
 
-python3 skills/drive-detox/scripts/analyze_inventory.py \
+python3 apps/drive-detox/scripts/analyze_inventory.py \
   /tmp/inventory.json --older-than-days 730 --output /tmp/report.json
 
 python3 -c "import json; r=json.load(open('/tmp/report.json')); print('files', r['file_count']); print('duplicate groups', len(r['exact_duplicate_groups'])); print('older than cutoff', len(r['older_than_cutoff']))"
@@ -59,7 +59,7 @@ To scan a folder with spaces in the name, wrap the path in quotes: `"~/My Drive"
 
 ```bash
 mkdir -p ~/detox-test/.claude/skills
-cp -R ~/Downloads/everyday-skills/skills/drive-detox ~/detox-test/.claude/skills/drive-detox
+cp -R ~/Downloads/awesome-ai-applications/apps/drive-detox ~/detox-test/.claude/skills/drive-detox
 cd ~/detox-test
 claude
 ```
@@ -81,7 +81,7 @@ Set up the connection first: [references/google-drive-setup.md](references/googl
 
 ```bash
 export GOOGLE_DRIVE_ACCESS_TOKEN="$(gcloud auth application-default print-access-token)"
-python3 skills/drive-detox/scripts/drive_inventory.py --check-scopes-only
+python3 apps/drive-detox/scripts/drive_inventory.py --check-scopes-only
 ```
 
 Expect it to print `Token scopes verified read-only:` followed by `https://www.googleapis.com/auth/drive.readonly` and nothing else of consequence. If it prints `Read-only check failed`, read the message — it names the offending scope — and do not proceed.
@@ -89,10 +89,10 @@ Expect it to print `Token scopes verified read-only:` followed by `https://www.g
 Start small, so a mistake costs one page instead of your whole Drive:
 
 ```bash
-python3 skills/drive-detox/scripts/drive_inventory.py \
+python3 apps/drive-detox/scripts/drive_inventory.py \
   --quota-project YOUR_PROJECT_ID --max-pages 1 --output /tmp/drive-sample.json
 
-python3 skills/drive-detox/scripts/analyze_inventory.py /tmp/drive-sample.json --older-than-days 730
+python3 apps/drive-detox/scripts/analyze_inventory.py /tmp/drive-sample.json --older-than-days 730
 ```
 
 Checks:
@@ -107,10 +107,10 @@ Then drop `--max-pages` for the full run. The token expires in about an hour; re
 The normalizer and the permission check can be exercised now, on a fixture:
 
 ```bash
-python3 skills/drive-detox/scripts/mcp_bridge.py \
-  skills/drive-detox/examples/mcp-response.json --output /tmp/mcp.json
+python3 apps/drive-detox/scripts/mcp_bridge.py \
+  apps/drive-detox/examples/mcp-response.json --output /tmp/mcp.json
 
-python3 skills/drive-detox/scripts/detox.py --from-inventory /tmp/mcp.json --label "Google Drive"
+python3 apps/drive-detox/scripts/detox.py --from-inventory /tmp/mcp.json --label "Google Drive"
 ```
 
 The fixture deliberately contains alias field names (`fileId`, `title`, `updatedAt`, `md5`), a folder, a Google Doc with no size, and an id repeated across pages. Expect the normalizer to report `1 folder skipped` and `1 repeated id skipped`, and the report to find one duplicate group worth 500 MB.
@@ -118,7 +118,7 @@ The fixture deliberately contains alias field names (`fileId`, `title`, `updated
 Then check the permission layer for a server name that is not protected:
 
 ```bash
-python3 skills/drive-detox/scripts/check_deny_rules.py --server "claude.ai Google Drive"
+python3 apps/drive-detox/scripts/check_deny_rules.py --server "claude.ai Google Drive"
 ```
 
 It prints `PASS` or a `FAIL` with the exact JSON to paste. Run it before authenticating anything, not after.
@@ -132,7 +132,7 @@ Run all four. Layer 1 is the only real boundary; the rest are belts.
 ```bash
 mkdir -p /tmp/detox-probe && printf 'hello' > /tmp/detox-probe/a.txt
 BEFORE=$(find /tmp/detox-probe -type f -exec md5 -q {} \; | sort | md5 -q)
-python3 skills/drive-detox/scripts/scan_local.py /tmp/detox-probe > /dev/null
+python3 apps/drive-detox/scripts/scan_local.py /tmp/detox-probe > /dev/null
 AFTER=$(find /tmp/detox-probe -type f -exec md5 -q {} \; | sort | md5 -q)
 [ "$BEFORE" = "$AFTER" ] && echo "READ-ONLY OK" || echo "SOMETHING CHANGED"
 ```
@@ -141,13 +141,13 @@ AFTER=$(find /tmp/detox-probe -type f -exec md5 -q {} \; | sort | md5 -q)
 
 ```bash
 grep -nE "os\.remove|os\.unlink|os\.rmdir|shutil\.(move|rmtree)|\.unlink\(|\.rename\(|\.chmod\(|subprocess|os\.system" \
-  skills/drive-detox/scripts/*.py
+  apps/drive-detox/scripts/*.py
 ```
 
 Then list every place the scripts write at all:
 
 ```bash
-grep -nE "\.write_text|\.write_bytes|open\([^)]*['\"][wax]" skills/drive-detox/scripts/*.py
+grep -nE "\.write_text|\.write_bytes|open\([^)]*['\"][wax]" apps/drive-detox/scripts/*.py
 ```
 
 Expect exactly three hits, all on output files you name yourself on the command line: `analyze_inventory.py` writing `--output`, and `scan_local.py` writing `--output` and `--skip-report`. Nothing writes into the folder being scanned. Pass those paths somewhere like `/tmp` and the scanned folder is never touched.
@@ -157,7 +157,7 @@ Expect exactly three hits, all on output files you name yourself on the command 
 For the token route, ask Google what the credential can actually do:
 
 ```bash
-python3 skills/drive-detox/scripts/drive_inventory.py --check-scopes-only
+python3 apps/drive-detox/scripts/drive_inventory.py --check-scopes-only
 ```
 
 That is Google's own answer about your token, not the script's opinion. It exits before listing any file if the scopes exceed read-only.
@@ -167,7 +167,7 @@ For the MCP route, open the Google Cloud console → OAuth consent screen → Da
 **C2. Every Drive request is a GET.** Covered by `test_every_request_is_a_get_with_bearer_auth`, and you can confirm no write verb exists in the Drive client:
 
 ```bash
-grep -nE "method=\"(POST|PATCH|PUT|DELETE)\"|\"DELETE\"|\"POST\"" skills/drive-detox/scripts/drive_inventory.py
+grep -nE "method=\"(POST|PATCH|PUT|DELETE)\"|\"DELETE\"|\"POST\"" apps/drive-detox/scripts/drive_inventory.py
 ```
 
 Nothing should print.

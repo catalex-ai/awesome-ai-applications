@@ -19,8 +19,8 @@ don't show them. Say what happened, not how.
 `PACKAGE` is the folder this file is in.
 
 1. **Get the package.** If `brainkit/` is next to this file, that folder is
-   `PACKAGE`. Otherwise clone `https://github.com/catalex-ai/everyday-skills.git`
-   to a temporary folder and copy `skills/digital-twin/` to the workspace as
+   `PACKAGE`. Otherwise clone `https://github.com/catalex-ai/awesome-ai-applications.git`
+   to a temporary folder and copy `apps/digital-twin/` to the workspace as
    `digital-twin/`. Reuse an existing `digital-twin/`; never overwrite it.
 2. **Run the setup script:** `PACKAGE/setup.sh`. It is the only setup step. It
    makes the Python environment, installs the pinned packages, fetches the

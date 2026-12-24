@@ -3,7 +3,7 @@
 ## Unit tests
 
 ```bash
-cd skills/digital-twin
+cd apps/digital-twin
 .venv/bin/pytest -q
 ```
 
