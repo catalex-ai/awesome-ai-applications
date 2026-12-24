@@ -3,6 +3,7 @@ import json
 import subprocess
 
 from . import store
+from .mcp import Refused
 
 SECURITY = "/usr/bin/security"
 
@@ -25,7 +26,7 @@ def save(name, value):
     # Through standard input, so the secret never shows in the process list.
     subprocess.run([SECURITY, "-i"], input=f"add-generic-password -U {words} -X {data}\n", capture_output=True, text=True)
     if load(name) != value:
-        raise SystemExit("I couldn't save that in your Keychain.")
+        raise Refused("I couldn't save that in your Keychain.")
 
 
 def forget(name):
