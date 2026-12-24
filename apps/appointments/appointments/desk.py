@@ -1,0 +1,750 @@
+"""Every booking rule. The agents' tools, the website and the CLI change
+bookings only through Desk."""
+import contextlib
+import functools
+import secrets
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from . import files, settings
+from .people import People, clean_name
+from .settings import Invalid
+from .store import Conflict, FileStore, moment
+
+PROPOSAL_MINUTES = 30
+CUSTOMER_TIMES = 3        # free times a customer sees at once, so nobody can read off the whole day
+LOOKUPS_A_DAY = 25
+PLACE_MINUTES = 5         # a per-day booking's length on the owner's calendar
+UNDO_STEPS = 20
+AHEAD = timedelta(days=400)
+
+
+class Denied(Exception):
+    """Not this person's booking, or no such booking."""
+
+
+def locked(method):
+    """Hold the one lock over the whole read, check and write."""
+    @functools.wraps(method)
+    def run(self, *args, **kwargs):
+        with self.open():
+            return method(self, *args, **kwargs)
+    return run
+
+
+def current_store():
+    if files.read(files.data_dir() / "install.json", {}).get("storage") == "google":
+        from .gcal import GoogleStore
+        return GoogleStore.connect()
+    return FileStore()
+
+
+def state(booking):
+    """What a customer needs to know about a booking: when, or that it's off."""
+    when = moment(booking["start"]).astimezone(timezone.utc).isoformat()
+    if booking["mode"] == "per-day":
+        when = booking["start"][:10]
+    return {"when": when, "start": booking["start"], "mode": booking["mode"], "on": booking["status"] != "cancelled"}
+
+
+def same(a, b):
+    return a["on"] == b["on"] and (a["when"] == b["when"] or not a["on"])
+
+
+class Desk:
+    def __init__(self, store=None, now=None):
+        self._store, self._now, self._depth = store, now, 0
+        self.people = People()
+
+    # --- the lock, time and small lookups
+
+    @contextlib.contextmanager
+    def open(self):
+        if self._depth:
+            yield self
+            return
+        with files.lock(files.data_dir() / ".lock"):
+            self._depth += 1
+            try:
+                self.settings = settings.load()
+                self.tz = ZoneInfo(self.settings["timezone"])
+                self.store = self._store or current_store()
+                yield self
+            finally:
+                self._depth -= 1
+
+    def now(self):
+        return (self._now() if self._now else datetime.now(timezone.utc)).astimezone(self.tz)
+
+    def file(self, name):
+        return files.data_dir() / name
+
+    def per_day(self):
+        return self.settings["mode"] == "per-day"
+
+    def at(self, day, clock):
+        return datetime.combine(day, time.fromisoformat(clock), self.tz)
+
+    def hours(self, day):
+        return self.at(day, self.settings["hours"][0]), self.at(day, self.settings["hours"][1])
+
+    def later(self, start, minutes):
+        """Real minutes later, also across a clock change."""
+        return (start.astimezone(timezone.utc) + timedelta(minutes=minutes)).astimezone(self.tz)
+
+    def day(self, text):
+        try:
+            return date.fromisoformat(str(text)[:10])
+        except ValueError:
+            raise Invalid("Give the day as YYYY-MM-DD.") from None
+
+    def when(self, text):
+        """A start time; without an offset it is in the business's timezone."""
+        try:
+            value = datetime.fromisoformat(str(text))
+        except ValueError:
+            raise Invalid("Give the time as YYYY-MM-DDTHH:MM.") from None
+        if len(str(text)) <= 10:
+            raise Invalid("Give a time as well as the day, as YYYY-MM-DDTHH:MM.")
+        value = (value if value.tzinfo else value.replace(tzinfo=self.tz)).astimezone(self.tz)
+        if value.astimezone(timezone.utc).astimezone(self.tz).replace(tzinfo=None) != value.replace(tzinfo=None):
+            raise Invalid("The clocks change then, so that time doesn't exist.")
+        return value
+
+    def say(self, booking):
+        start = moment(booking["start"]).astimezone(self.tz)
+        day = f"{start:%A} {start.day} {start:%B}"
+        return day if booking["mode"] == "per-day" else f"{day} at {start.strftime('%I:%M %p').lstrip('0').lower()}"
+
+    # --- free time
+
+    def open_at(self, start, end):
+        s = self.settings
+        opening, closing = self.hours(start.date())
+        return (start.weekday() in s["days"] and opening <= start and end <= closing
+                and not any(start < self.at(start.date(), b) and end > self.at(start.date(), a) for a, b in s["breaks"]))
+
+    def clashes(self, start, end, exclude=None, gap=0):
+        pad = timedelta(minutes=gap)
+        return [x for x in self.store.busy(start - pad, end + pad, exclude) if x[0] < end + pad and x[1] > start - pad]
+
+    def times(self, day, exclude=None):
+        """Every free time on a day, from opening and again after each break."""
+        s, length, gap = self.settings, self.settings["duration"], timedelta(minutes=self.settings["gap"])
+        if day.weekday() not in s["days"]:
+            return []
+        opening, closing = self.hours(day)
+        busy = self.store.busy(opening - gap, closing + gap, exclude)
+        starts = set()
+        for begin in [opening, *(self.at(day, b) for _, b in s["breaks"])]:
+            while (end := self.later(begin, length)) <= closing:
+                if self.open_at(begin, end) and begin > self.now() and not any(a < end + gap and b > begin - gap for a, b in busy):
+                    starts.add(begin)
+                elif not self.open_at(begin, end):
+                    break
+                begin = self.later(begin, length + s["gap"])
+        return sorted(starts)
+
+    def closed(self, day):
+        opening, closing = self.hours(day)
+        return (day.weekday() not in self.settings["days"] or closing <= self.now()
+                or any(b["kind"] == "block" and moment(b["start"]) <= opening and moment(b["end"]) >= closing
+                       for b in self.store.between(opening, closing)))
+
+    def day_bookings(self, day, exclude=None):
+        start = datetime.combine(day, time(), self.tz)
+        return [b for b in self.store.between(start, start + timedelta(days=1))
+                if b["kind"] == "booking" and b["id"] != exclude]
+
+    def place(self, day, exclude=None, past_limit=False):
+        """The next place on a per-day day, or None when it is full or closed."""
+        taken = [b for b in self.day_bookings(day, exclude) if b["mode"] == "per-day"]
+        if self.closed(day) or (len(taken) >= self.settings["per-day"] and not past_limit):
+            return None
+        opening, closing = self.hours(day)
+        busy, start = self.store.busy(opening, closing, exclude), opening
+        while (end := self.later(start, PLACE_MINUTES)) <= closing:
+            if start >= self.now() and self.open_at(start, end) and not any(a < end and b > start for a, b in busy):
+                return start, end
+            start = end
+        return None
+
+    def last_day(self):
+        return self.now().date() + timedelta(days=self.settings["days-ahead"])
+
+    def alternatives(self, near, exclude=None):
+        """A few free times or days close to what was asked."""
+        day, found = near.date() if isinstance(near, datetime) else near, []
+        today = self.now().date()
+        for step in range(self.settings["days-ahead"] + 1):
+            for candidate in {day + timedelta(days=step), day - timedelta(days=step)}:
+                if today <= candidate <= self.last_day():
+                    if self.per_day():
+                        found += [candidate.isoformat()] if self.place(candidate, exclude) else []
+                    else:
+                        found += self.times(candidate, exclude)
+            if len(found) >= CUSTOMER_TIMES:
+                break
+        if self.per_day():
+            return sorted(found[:CUSTOMER_TIMES])
+        anchor = near if isinstance(near, datetime) else self.hours(day)[0]
+        return [t.isoformat() for t in sorted(sorted(found, key=lambda t: abs(t - anchor))[:CUSTOMER_TIMES])]
+
+    # --- what customers already know
+
+    def known(self):
+        return files.read(self.file("known.json"), {})
+
+    def set_known(self, states):
+        """states: booking ID to state, or None to forget it."""
+        cutoff = (self.now() - timedelta(days=30)).date().isoformat()
+        kept = {k: v for k, v in (self.known() | states).items() if v and v["start"][:10] >= cutoff}
+        files.write(self.file("known.json"), kept)
+
+    def news(self, booking, known=None):
+        """One sentence about a change the customer hasn't heard, or None."""
+        if booking["kind"] != "booking" or not booking.get("customer"):
+            return None
+        before, after = (self.known() if known is None else known).get(booking["id"]), state(booking)
+        word = self.settings["booking-word"]
+        soonest = max(moment(booking["start"]), moment(before["start"]) if before else moment(booking["start"]))
+        ends = self.at(soonest.astimezone(self.tz).date(), "23:59") if booking["mode"] == "per-day" else soonest
+        if ends < self.now() or booking["status"] == "missed":
+            return None
+        if before is None:
+            return f"You have a new {word} on {self.say(booking)}." if after["on"] and booking["by"] == "owner" else None
+        if same(before, after):
+            return None
+        old = self.say(before)
+        if not after["on"]:
+            return f"Your {word} on {old} has been cancelled."
+        if not before["on"]:
+            return f"Your {word} on {self.say(booking)} is back on."
+        return f"Your {word} on {old} has been moved to {self.say(booking)}."
+
+    # --- saving
+
+    def _save(self, booking, new=False):
+        (self.store.insert if new else self.store.update)(booking)
+        saved = self.store.get(booking["id"])
+        if not saved or any(saved.get(k) != booking.get(k) for k in ("status", "customer")) or (
+                booking["status"] != "cancelled" and moment(saved["start"]) != moment(booking["start"])):
+            raise Conflict("I couldn't confirm that the change was saved. Check the booking before trying again.")
+        return saved
+
+    # --- customers
+
+    def _mine(self, customer, booking_id=None):
+        found = [b for c in self.people.ids(customer) for b in self.store.of_customer(c) if b["kind"] == "booking"]
+        if booking_id is None:
+            return sorted(found, key=lambda b: moment(b["start"]))
+        for booking in found:
+            if booking["id"] == booking_id:
+                return booking
+        raise Denied("That isn't one of this person's bookings.")
+
+    def for_customer(self, booking):
+        start = moment(booking["start"]).astimezone(self.tz)
+        shown = {"booking_id": booking["id"], "when": self.say(booking), "status": booking["status"]}
+        shown |= {"day": start.date().isoformat()} if booking["mode"] == "per-day" else {"start": start.isoformat()}
+        return shown | ({"title": booking["title"]} if booking.get("title") else {})
+
+    @locked
+    def tell_first(self, customer):
+        """Changes this customer hasn't heard; they count as told once returned."""
+        known, sentences, told = self.known(), [], {}
+        for booking in self._mine(customer):
+            sentence = self.news(booking, known)
+            if sentence:
+                sentences.append(sentence)
+                told[booking["id"]] = state(booking)
+        if told:
+            self.set_known(told)
+        return sentences
+
+    @locked
+    def my_bookings(self, customer):
+        recent = self.now() - timedelta(days=30)
+        return [self.for_customer(b) for b in self._mine(customer) if moment(b["start"]) > recent]
+
+    @locked
+    def my_name(self, customer):
+        record = self.people.get(customer)
+        return {"name": record.get("name")} if record.get("name") else {"name": None, "suggested_name": record.get("short_name")}
+
+    @locked
+    def set_my_name(self, customer, name):
+        self.people.set_name(customer, name)
+        return {"saved": True, "name": clean_name(name)}
+
+    def _lookup_allowed(self, customer):
+        today = self.now().date().isoformat()
+        counts = files.read(self.file("lookups.json"), {})
+        counts = counts if counts.get("day") == today else {"day": today}
+        counts[customer] = counts.get(customer, 0) + 1
+        files.write(self.file("lookups.json"), counts)
+        return counts[customer] <= LOOKUPS_A_DAY
+
+    def _refuse(self, reason, **more):
+        return {"done": False, "reason": reason} | more
+
+    @locked
+    def free_times(self, customer, day=None, near=None):
+        if not self._lookup_allowed(customer):
+            return self._refuse("They have checked many times today. Ask them to try again tomorrow or contact the business.")
+        wanted = self.when(near) if near and len(str(near)) > 10 else None
+        day = wanted.date() if wanted else self.day(day or near) if day or near else None
+        if day and day > self.last_day():
+            return self._refuse(f"Bookings open {self.settings['days-ahead']} days ahead.", last_day=self.last_day().isoformat())
+        if day and day < self.now().date():
+            return self._refuse("That day has passed.", alternatives=self.alternatives(self.now().date()))
+        if day is None:
+            return {"next_free": self.alternatives(self.now().date())}
+        if self.per_day():
+            room = self.place(day) is not None
+            return {"day": day.isoformat(), "has_room": room} | ({} if room else {"alternatives": self.alternatives(day)})
+        free = self.times(day)
+        shown = sorted(sorted(free, key=lambda t: abs(t - wanted))[:CUSTOMER_TIMES]) if wanted else free[:CUSTOMER_TIMES]
+        result = {"day": f"{day:%A} {day.isoformat()}", "free_times": [t.isoformat() for t in shown]}
+        if wanted:
+            result["requested_time"] = self._why_not(wanted, free) or "free"
+        if not free:
+            result["alternatives"] = self.alternatives(wanted or day)
+        return result
+
+    def _why_not(self, start, free):
+        if start in free:
+            return None
+        if start <= self.now():
+            return "in the past"
+        if not self.open_at(start, self.later(start, self.settings["duration"])):
+            return "outside opening hours"
+        return "not available"
+
+    def _customer_target(self, customer, start, moving=None):
+        """(start, end) a customer may take, or a refusal."""
+        exclude = moving["id"] if moving else None
+        day = self.day(start) if self.per_day() else self.when(start).date()
+        if day > self.last_day():
+            return self._refuse(f"Bookings open {self.settings['days-ahead']} days ahead.", last_day=self.last_day().isoformat())
+        mine = [b for b in self._mine(customer) if b["id"] != exclude]
+        if not moving:
+            recent = [b for b in mine if self.now() - timedelta(days=7) <= moment(b["start"]) and (b["status"] == "missed" or b.get("late"))]
+            if len(recent) >= self.settings["missed-limit"]:
+                return self._refuse("Because of recent missed bookings, they need to contact the business to book.", phone=self.settings["phone"])
+        live = [moment(b["start"]).astimezone(self.tz).date() for b in mine if b["status"] == "confirmed"]
+        if day in live:
+            return self._refuse("They already have a booking that day. Offer to move it instead.")
+        if any(sum(first <= d < first + timedelta(days=7) for d in live) >= self.settings["weekly-limit"]
+               for first in (day - timedelta(days=n) for n in range(7))):
+            return self._refuse(f"They already hold {self.settings['weekly-limit']} bookings within 7 days, the most allowed.")
+        if self.per_day():
+            return self.place(day, exclude) or self._refuse("No room that day.", alternatives=self.alternatives(day, exclude))
+        begin = self.when(start)
+        problem = self._why_not(begin, self.times(day, exclude))
+        if problem:
+            return self._refuse(f"That time is {problem}.", alternatives=self.alternatives(begin, exclude))
+        return begin, self.later(begin, self.settings["duration"])
+
+    def _late(self, booking):
+        return moment(booking["start"]) - self.now() < timedelta(hours=self.settings["cancel-hours"])
+
+    @locked
+    def propose(self, customer, action, start=None, booking_id=None):
+        """Check a change and hold it until the customer says yes."""
+        if action in ("book", "move") and not self._lookup_allowed(customer):
+            return self._refuse("They have checked many times today. Ask them to try again tomorrow or contact the business.")
+        booking = self._mine(customer, booking_id) if action != "book" else None
+        if action == "book" and not self.people.get(customer).get("name"):
+            return self._refuse("Ask for their name and save it with set_my_name first.", **self.my_name(customer))
+        checked = self._check(customer, action, start, booking)
+        if isinstance(checked, dict):
+            return checked
+        proposals = {k: p for k, p in files.read(self.file("proposals.json"), {}).items() if p["until"] > self.now().timestamp()}
+        proposal = "p" + secrets.token_hex(8)
+        proposals[proposal] = {"customer": customer, "action": action, "start": start, "booking_id": booking_id,
+                               "was": booking["start"] if booking else None,
+                               "until": self.now().timestamp() + PROPOSAL_MINUTES * 60}
+        files.write(self.file("proposals.json"), proposals)
+        details = {"action": action}
+        if booking:
+            details["current"] = self.say(booking)
+        if start:
+            details["new"] = self.say({"start": checked[0].isoformat(), "mode": self.settings["mode"]})
+        if action == "cancel" and self._late(booking):
+            details["warning"] = "Cancelling this late counts like a missed booking. Tell them before they say yes."
+        return {"done": False, "ask_customer_to_confirm": details, "proposal_id": proposal}
+
+    def _check(self, customer, action, start, booking):
+        if booking:
+            if booking["status"] != "confirmed":
+                return self._refuse("That booking is already cancelled or finished.")
+            if moment(booking["start"]) <= self.now():
+                return self._refuse("That booking has already started, so it can't be changed.")
+            if action == "move" and self._late(booking):
+                return self._refuse(f"It's within {self.settings['cancel-hours']} hours of the start, too late to move. They can keep it or cancel.")
+        return None if action == "cancel" else self._customer_target(customer, start, booking)
+
+    @locked
+    def confirm(self, customer, proposal_id):
+        """Save a proposal the customer agreed to. Repeating it changes nothing."""
+        booking_id = "b" + str(proposal_id)[1:]
+        proposals = files.read(self.file("proposals.json"), {})
+        proposal = proposals.get(proposal_id)
+        if not proposal or proposal["customer"] != customer or proposal["until"] <= self.now().timestamp():
+            return self._refuse("That offer has expired. Check the time again and ask once more.")
+        if proposal.get("done"):
+            return {"done": True, "booking": self.for_customer(self._mine(customer, proposal["done"]))}
+        action, booking = proposal["action"], None
+        if action == "book":
+            existing = self.store.get(booking_id)
+            if existing:
+                return {"done": True, "booking": self.for_customer(existing)}
+        else:
+            booking = self._mine(customer, proposal["booking_id"])
+            if booking["start"] != proposal["was"]:
+                return self._refuse("The booking changed in the meantime.", booking=self.for_customer(booking))
+        target = self._check(customer, action, proposal["start"], booking)
+        if isinstance(target, dict):
+            return target
+        record = self.people.get(customer)
+        if action == "book":
+            changed = {"id": booking_id, "kind": "booking", "status": "confirmed", "mode": self.settings["mode"],
+                       "customer": customer, "name": record["name"], "phone": record.get("phone", ""), "title": "", "note": "",
+                       "by": "customer", "start": target[0].isoformat(), "end": target[1].isoformat()}
+        elif action == "move":
+            changed = booking | {"start": target[0].isoformat(), "end": target[1].isoformat(), "mode": self.settings["mode"]}
+        else:
+            changed = booking | {"status": "cancelled"} | ({"late": True} if self._late(booking) else {})
+        saved = self._save(changed, new=action == "book")
+        self.set_known({changed["id"]: state(changed)})
+        proposals[proposal_id]["done"] = changed["id"]
+        files.write(self.file("proposals.json"), proposals)
+        return {"done": True, "booking": self.for_customer(saved)}
+
+    # --- the owner
+
+    def for_owner(self, booking):
+        start, end = (moment(booking[k]).astimezone(self.tz) for k in ("start", "end"))
+        if booking["kind"] != "booking":
+            return {"booking_id": booking["id"], "kind": "blocked" if booking["kind"] == "block" else "other calendar event",
+                    "start": start.isoformat(), "end": end.isoformat(), "title": booking.get("title", "")}
+        shown = {"booking_id": booking["id"], "name": booking.get("name", ""), "phone": booking.get("phone", ""),
+                 "when": self.say(booking), "start": start.isoformat(), "end": end.isoformat(), "status": booking["status"]}
+        return shown | {k: booking[k] for k in ("title", "note", "late") if booking.get(k)} | (
+            {"day_only": True} if booking["mode"] == "per-day" else {}) | (
+            {"not_told_yet": True} if self.news(booking) else {})
+
+    def _get(self, booking_id, kind="booking"):
+        booking = self.store.get(str(booking_id))
+        if not booking or booking["kind"] != kind:
+            raise Denied("There's no such booking. List the bookings again.")
+        return booking
+
+    def _journal(self, label, before, changes=None):
+        """before: booking ID to the booking as it was, or None when it is new."""
+        steps = files.read(self.file("undo.json"), [])
+        steps.append({"label": label, "before": before, "settings": changes})
+        files.write(self.file("undo.json"), steps[-UNDO_STEPS:])
+
+    def _telling(self, bookings):
+        known = self.known()
+        waiting = [b for b in bookings if self.news(b, known)]
+        reach = {b["customer"]: bool(self.people.get(self.people.current(b["customer"])).get("ref")) for b in waiting}
+        return {"being_told": sorted({b["name"] for b in waiting if reach[b["customer"]]}),
+                "cannot_be_told": sorted({b["name"] for b in waiting if not reach[b["customer"]]})}
+
+    def _apply(self, label, pairs):
+        """Save owner changes one by one, with undo. pairs: (before or None, after)."""
+        done, failed = [], []
+        journal = {}
+        for before, after in pairs:
+            journal[after["id"]] = before
+        self._journal(label, journal)
+        for before, after in pairs:
+            try:
+                done.append(self._save(after, new=before is None))
+            except Conflict as problem:
+                failed.append({"name": after["name"], "reason": str(problem)})
+        result = {"done": not failed, "bookings": [self.for_owner(b) for b in done]} | self._telling(done)
+        return result | ({"failed": failed} if failed else {})
+
+    @locked
+    def bookings(self, first=None, last=None, query=None, cancelled=False):
+        start = self.day(first) if first else self.now().date()
+        end = self.day(last) if last else (start if first else start + timedelta(days=30 if query else 7))
+        if end < start or (end - start).days > 366:
+            raise Invalid("Give a first and last day up to a year apart.")
+        found = self.store.between(datetime.combine(start, time(), self.tz), datetime.combine(end + timedelta(days=1), time(), self.tz), cancelled)
+        if query:
+            ids = {i for p in self.people.find(query) for i in self.people.ids(p["customer_id"])}
+            words = str(query).lower()
+            found = [b for b in found if b.get("customer") in ids or words in f"{b.get('name', '')} {b.get('title', '')} {b.get('note', '')}".lower()]
+        return {"from": start.isoformat(), "to": end.isoformat(), "bookings": [self.for_owner(b) for b in found]}
+
+    @locked
+    def find_customers(self, query):
+        return {"customers": self.people.find(query)}
+
+    @locked
+    def day_overview(self, day):
+        day = self.day(day)
+        result = {"day": f"{day:%A} {day.isoformat()}", "open": not self.closed(day)}
+        if self.per_day():
+            return result | {"booked": len(self.day_bookings(day)), "limit": self.settings["per-day"]}
+        return result | {"free_times": [t.isoformat() for t in self.times(day)]}
+
+    def _owner_target(self, start, minutes, booking=None, overlap=False, taken=()):
+        """(start, end, mode) for an owner change. Only another booking stops it."""
+        exclude = booking["id"] if booking else None
+        if len(str(start)) <= 10 and (self.per_day() or (booking and booking["mode"] == "per-day")):
+            day = self.day(start)
+            if day < self.now().date():
+                raise Invalid("That day has passed.")
+            place = self.place(day, exclude, past_limit=True) or (self.hours(day)[0], self.later(self.hours(day)[0], PLACE_MINUTES))
+            return *place, "per-day"
+        begin = self.when(start)
+        if begin < self.now():
+            raise Invalid("That time has passed.")
+        length = minutes or (booking and booking["mode"] == "times"
+                             and int((moment(booking["end"]) - moment(booking["start"])).total_seconds() // 60)) or self.settings["duration"]
+        end = self.later(begin, int(length))
+        if not overlap and (self.clashes(begin, end, exclude) or any(a < end and b > begin for a, b in taken)):
+            raise Conflict(f"{self.say({'start': begin.isoformat(), 'mode': 'times'})} is already taken.")
+        return begin, end, "times"
+
+    def _minutes(self, minutes):
+        if minutes is not None and (type(minutes) is not int or not 5 <= minutes <= 1440):
+            raise Invalid("A booking can be 5 to 1440 minutes long.")
+        return minutes
+
+    @locked
+    def create(self, name, start, phone=None, customer_id=None, minutes=None, title="", note="", overlap=False):
+        try:
+            begin, end, mode = self._owner_target(start, self._minutes(minutes), overlap=overlap)
+        except Conflict as problem:
+            return self._refuse(str(problem), free_times=[t.isoformat() for t in self.times(self.day(start))][:10])
+        if customer_id:
+            customer = self.people.current(customer_id)
+            if not self.people.get(customer):
+                raise Denied("There's no such customer. Search for them again.")
+        else:
+            customer = self.people.for_owner(name, phone)
+        record = self.people.get(customer)
+        booking = {"id": "b" + secrets.token_hex(8), "kind": "booking", "status": "confirmed", "mode": mode, "customer": customer,
+                   "name": clean_name(name or record.get("name") or record.get("short_name", "")), "phone": record.get("phone", ""),
+                   "title": self._words(title, 120), "note": self._words(note, 500), "by": "owner",
+                   "start": begin.isoformat(), "end": end.isoformat()}
+        result = self._apply(f"booking {booking['name']}", [(None, booking)])
+        if not self.open_at(begin, end) and mode == "times":
+            result["note"] = "This is outside the opening hours."
+        return result
+
+    @staticmethod
+    def _words(text, limit):
+        text = " ".join(str(text or "").split())
+        if len(text) > limit:
+            raise Invalid(f"Keep that under {limit} characters.")
+        return text
+
+    @locked
+    def move(self, moves, overlap=False):
+        """moves: [{booking_id, start, minutes?}]. All of them, or none."""
+        if not isinstance(moves, list) or not 1 <= len(moves) <= 200 or len({m.get("booking_id") for m in moves}) != len(moves):
+            raise Invalid("Give each booking to move once.")
+        bookings = [self._get(m.get("booking_id")) for m in moves]
+        if any(b["status"] == "cancelled" for b in bookings):
+            return self._refuse("A cancelled booking has to be restored first.")
+        leaving = {b["id"] for b in bookings}
+        pairs, taken, problems = [], [], []
+        for item, booking in zip(moves, bookings):
+            try:
+                # Bookings that are moving away don't block each other.
+                begin, end, mode = self._owner_target(item.get("start"), self._minutes(item.get("minutes")), booking, True, taken)
+                if mode == "times" and not overlap and (any(a < end and b > begin for a, b in taken) or any(
+                        other["id"] not in leaving for other in self._overlapping(begin, end))):
+                    raise Conflict(f"{self.say({'start': begin.isoformat(), 'mode': 'times'})} is already taken.")
+                if mode == "per-day":
+                    begin, end = self._after(begin, end, taken)
+                taken.append((begin, end))
+                pairs.append((booking, booking | {"start": begin.isoformat(), "end": end.isoformat(), "mode": mode, "status": "confirmed"}))
+            except Conflict as problem:
+                problems.append({"name": booking["name"], "reason": str(problem)})
+        if problems:
+            return self._refuse("Nothing was moved.", problems=problems)
+        return self._apply(f"moving {len(pairs)} booking(s)", pairs)
+
+    def _after(self, begin, end, taken):
+        while any(a < end and b > begin for a, b in taken):
+            begin, end = end, self.later(end, PLACE_MINUTES)
+        return begin, end
+
+    def _overlapping(self, start, end):
+        """Bookings, blocks and other busy time over a period, each with an ID."""
+        found = [b for b in self.store.between(start, end) if moment(b["start"]) < end and moment(b["end"]) > start]
+        spans = {(moment(b["start"]), moment(b["end"])) for b in found}
+        return found + [{"id": None} for a, b in self.store.busy(start, end) if a < end and b > start and (a, b) not in spans]
+
+    @locked
+    def move_day(self, from_day, to_day):
+        """Move a whole day: each booking keeps its time when that is free, and
+        otherwise takes the next free time."""
+        source, target = self.day(from_day), self.day(to_day)
+        bookings = [b for b in self.day_bookings(source) if b["status"] == "confirmed"]
+        if source == target or not bookings:
+            return self._refuse("There's nothing to move.")
+        moves, taken = [], []
+        for booking in bookings:
+            if booking["mode"] == "per-day":
+                moves.append({"booking_id": booking["id"], "start": target.isoformat()})
+                continue
+            minutes = int((moment(booking["end"]) - moment(booking["start"])).total_seconds() // 60)
+            wanted = self.at(target, moment(booking["start"]).astimezone(self.tz).strftime("%H:%M"))
+            free = sorted({wanted, *self.times(target)}, key=lambda t: (t < wanted, t))
+            for begin in free:
+                end = self.later(begin, minutes)
+                if begin > self.now() and self.open_at(begin, end) and not self.clashes(begin, end) and not any(a < end and b > begin for a, b in taken):
+                    taken.append((begin, end))
+                    moves.append({"booking_id": booking["id"], "start": begin.isoformat()})
+                    break
+            else:
+                return self._refuse(f"{target:%A} doesn't have room for all {len(bookings)} bookings, so nothing was moved.",
+                                    free_times=[t.isoformat() for t in self.times(target)], to_move=[self.for_owner(b) for b in bookings])
+        return self.move(moves)
+
+    @locked
+    def edit(self, booking_id, name=None, phone=None, title=None, note=None, minutes=None):
+        booking = self._get(booking_id)
+        after = dict(booking)
+        customer = self.people.current(booking["customer"])
+        if phone is not None:
+            customer = self.people.set_phone(customer, phone)
+            after |= {"customer": customer, "phone": self.people.get(customer)["phone"]}
+            if customer != self.people.current(booking["customer"]):
+                # Another person's booking now: they haven't heard of it.
+                after["by"] = "owner"
+                self.set_known({booking["id"]: None})
+        if name is not None:
+            after["name"] = clean_name(name)
+            self.people.set_name(customer, name)
+        if title is not None:
+            after["title"] = self._words(title, 120)
+        if note is not None:
+            after["note"] = self._words(note, 500)
+        if self._minutes(minutes):
+            begin = moment(booking["start"]).astimezone(self.tz)
+            after["end"] = self.later(begin, minutes).isoformat()
+            if self.clashes(begin, moment(after["end"]), booking["id"]):
+                return self._refuse("That would run into another booking.")
+        if after == booking:
+            raise Invalid("Say what to change.")
+        return self._apply(f"changing {booking['name']}'s booking", [(booking, after)])
+
+    @locked
+    def cancel(self, booking_ids):
+        if not isinstance(booking_ids, list) or not booking_ids:
+            raise Invalid("Say which bookings to cancel.")
+        bookings = [self._get(i) for i in dict.fromkeys(booking_ids)]
+        return self._apply(f"cancelling {len(bookings)} booking(s)",
+                           [(b, b | {"status": "cancelled"}) for b in bookings if b["status"] != "cancelled"])
+
+    @locked
+    def restore(self, booking_id, overlap=False):
+        booking = self._get(booking_id)
+        if booking["status"] != "cancelled":
+            return self._refuse("That booking isn't cancelled.")
+        if not overlap and self.clashes(moment(booking["start"]), moment(booking["end"]), booking["id"]):
+            return self._refuse("That time has been taken since.")
+        return self._apply(f"restoring {booking['name']}'s booking",
+                           [(booking, {k: v for k, v in booking.items() if k != "late"} | {"status": "confirmed"})])
+
+    @locked
+    def missed(self, booking_id, missed=True):
+        """Mark that someone didn't come, or clear it (also a late cancellation)."""
+        booking = self._get(booking_id)
+        if booking["status"] == "cancelled":
+            if missed:
+                return self._refuse("That booking was cancelled.")
+            after = {k: v for k, v in booking.items() if k != "late"} | {"late": False}
+        elif moment(booking["start"]) > self.now():
+            return self._refuse("That booking hasn't started yet.")
+        else:
+            after = booking | {"status": "missed" if missed else "confirmed"}
+        return self._apply(f"marking {booking['name']}'s booking", [(booking, after)])
+
+    @locked
+    def block(self, start, end, title=""):
+        """Close a period. Bookings already in it stay and are listed."""
+        begin = self.hours_start(start)
+        finish = self.hours_start(end, last=True)
+        if finish <= begin or finish - begin > timedelta(days=366) or finish < self.now():
+            raise Invalid("Give a start and a later end.")
+        block = {"id": "k" + secrets.token_hex(8), "kind": "block", "status": "confirmed", "mode": "times", "customer": "", "name": "",
+                 "phone": "", "title": self._words(title, 120), "note": "", "by": "owner", "start": begin.isoformat(), "end": finish.isoformat()}
+        affected = [b for b in self.store.between(begin, finish) if b["kind"] == "booking" and b["status"] == "confirmed"]
+        self._journal("blocking time", {block["id"]: None})
+        saved = self._save(block, new=True)
+        return {"done": True, "blocked": self.for_owner(saved), "bookings_still_in_it": [self.for_owner(b) for b in affected]}
+
+    def hours_start(self, text, last=False):
+        """A time, or a whole day when only the date is given."""
+        if len(str(text)) > 10:
+            return self.when(text)
+        return datetime.combine(self.day(text) + timedelta(days=1 if last else 0), time(), self.tz)
+
+    @locked
+    def unblock(self, block_id):
+        block = self._get(block_id, "block")
+        self._journal("unblocking time", {block["id"]: block})
+        self._save(block | {"status": "cancelled"})
+        return {"done": True}
+
+    def outside_hours(self, values):
+        """Upcoming bookings that no longer fit these settings' days and hours."""
+        now, self_settings, tz = self.now(), self.settings, self.tz
+        upcoming = [b for b in self.store.between(now, now + AHEAD) if b["kind"] == "booking" and b["status"] == "confirmed"]
+        try:
+            fits_now = {b["id"] for b in upcoming if self.open_at(moment(b["start"]).astimezone(self.tz), moment(b["end"]).astimezone(self.tz))}
+            self.settings, self.tz = values, ZoneInfo(values["timezone"])
+            return [self.for_owner(b) for b in upcoming if b["id"] in fits_now
+                    and not self.open_at(moment(b["start"]).astimezone(self.tz), moment(b["end"]).astimezone(self.tz))]
+        finally:
+            self.settings, self.tz = self_settings, tz
+
+    @locked
+    def change_settings(self, changes, ask_first=False):
+        """Existing bookings never move by themselves: those that no longer fit
+        are listed, and with ask_first nothing is saved until asked again."""
+        values = settings.merge(self.settings, changes)
+        affected = self.outside_hours(values) if {"days", "hours", "breaks", "timezone"} & set(changes) else []
+        if affected and ask_first:
+            return self._refuse("Some bookings would be outside the new hours.", bookings_outside_hours=affected)
+        self._journal("changing settings", {}, {k: self.settings[k] for k in changes})
+        settings.save(values)
+        self.settings, self.tz = values, ZoneInfo(values["timezone"])
+        return {"done": True, "settings": {k: settings.show(k, values[k]) for k in changes}} | (
+            {"bookings_outside_hours": affected} if affected else {})
+
+    @locked
+    def undo(self):
+        steps = files.read(self.file("undo.json"), [])
+        if not steps:
+            return self._refuse("There's nothing to undo.")
+        step, restored, clash = steps[-1], [], []
+        for booking_id, before in step["before"].items():
+            now = self.store.get(booking_id)
+            if now is None:
+                continue
+            after = (before | ({"etag": now["etag"]} if "etag" in now else {})) if before else now | {"status": "cancelled"}
+            if after["status"] == "confirmed" and self.clashes(moment(after["start"]), moment(after["end"]), booking_id) and any(
+                    o["id"] not in step["before"] for o in self._overlapping(moment(after["start"]), moment(after["end"]))):
+                clash.append(self.for_owner(after)["when"])
+            else:
+                restored.append(after)
+        if clash:
+            return self._refuse(f"Something else is booked there now: {', '.join(clash)}. Nothing was undone.")
+        done = [self._save(b) for b in restored]
+        if step["settings"]:
+            settings.save(self.settings | step["settings"])
+        files.write(self.file("undo.json"), steps[:-1])
+        return {"done": True, "undid": step["label"], "bookings": [self.for_owner(b) for b in done if b["kind"] == "booking"]} | self._telling(done)
