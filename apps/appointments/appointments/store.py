@@ -5,7 +5,8 @@ from . import files
 
 # A booking: id, kind (booking, block or external), start, end, status
 # (confirmed, cancelled or missed), mode (times or per-day), customer, name,
-# phone, title, note, by (customer or owner), late (cancelled late).
+# phone, title, note, by (customer or owner), late (cancelled late),
+# loose (the business chose this time at short notice, so it can still be changed).
 
 
 def moment(text):
@@ -26,7 +27,7 @@ class Unavailable(Exception):
 def same_booking(a, b):
     """The same in everything that is saved, however the times are written."""
     words = ("status", "mode", "customer", "name", "phone", "title", "note")
-    return (all(str(a.get(k) or "") == str(b.get(k) or "") for k in words) and bool(a.get("late")) == bool(b.get("late"))
+    return (all(str(a.get(k) or "") == str(b.get(k) or "") for k in words) and all(bool(a.get(k)) == bool(b.get(k)) for k in ("late", "loose"))
             and all(moment(a[k]) == moment(b[k]) for k in ("start", "end")))
 
 

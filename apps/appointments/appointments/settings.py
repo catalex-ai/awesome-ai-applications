@@ -29,7 +29,7 @@ def _text(limit, required=False):
     return parse
 
 
-UNITS = {" minutes": {"m": 1, "min": 1, "minute": 1, "h": 60, "hr": 60, "hour": 60}, " hours": {"h": 1, "hr": 1, "hour": 1, "day": 24}, " days": {"day": 1, "week": 7}}
+UNITS = {" minutes": {"m": 1, "min": 1, "minute": 1, "h": 60, "hr": 60, "hour": 60}, " hours": {"h": 1, "hr": 1, "hour": 1, "day": 24}, " days": {"day": 1, "week": 7, "month": 30}}
 
 
 def _number(low, high, unit=""):
@@ -111,6 +111,13 @@ def _mode(value):
     return words[str(value).strip().lower()]
 
 
+def _yes_no(value):
+    word = {"yes": "yes", "y": "yes", "on": "yes", "true": "yes", "no": "no", "n": "no", "off": "no", "false": "no"}.get(str(value).strip().lower())
+    if not word:
+        raise Invalid("Use yes or no.")
+    return word
+
+
 def _phone_or_empty(value):
     return phone(value) if str(value).strip() else ""
 
@@ -170,9 +177,11 @@ SPEC = {
     "mode": ("Set times, or a number per day", "times", _mode, "Bookings"),
     "per-day": ("Bookings a day, in per-day mode", 15, _number(1, 500), "Bookings"),
     "days-ahead": ("How many days ahead customers can book", 14, _number(1, 365, " days"), "Bookings"),
-    "weekly-limit": ("Most bookings one customer can hold in 7 days", 3, _number(1, 50), "Bookings"),
+    "max-upcoming": ("Most upcoming bookings one customer can have", 1, _number(1, 50), "Bookings"),
     "cancel-hours": ("Hours before a booking when it's too late to move it", 12, _number(0, 168, " hours"), "Bookings"),
     "missed-limit": ("Missed bookings in 7 days before a customer must call", 2, _number(1, 50), "Bookings"),
+    "reminder-hours": ("Hours before a booking to remind the customer (0 for never)", 24, _number(0, 168, " hours"), "Bookings"),
+    "ask-reason": ("Ask what a booking is for (yes or no)", "no", _yes_no, "Bookings"),
     "booking-word": ("What you call a booking", "appointment", _text(30, required=True), "Wording"),
     "customer-word": ("What you call a customer", "customer", _text(30, required=True), "Wording"),
     "agent-name": ("The assistant's name", "", _text(60), "Wording"),
@@ -256,7 +265,7 @@ def public(values, today: date):
     """What a customer may be told."""
     shown = {key: show(key, values[key]) if key in ("days", "hours", "breaks") else values[key]
              for key in ("name", "about", "address", "phone", "days", "hours", "breaks", "timezone", "booking-word",
-                         "greeting", "tone", "services", "policies", "faq", "days-ahead", "cancel-hours")}
+                         "greeting", "tone", "services", "policies", "faq", "days-ahead", "cancel-hours", "ask-reason")}
     shown = {k: v for k, v in shown.items() if v not in ("", [])}
     if values["mode"] == "times":
         shown["duration_minutes"] = values["duration"]

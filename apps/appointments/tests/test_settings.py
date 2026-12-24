@@ -47,12 +47,12 @@ class PublicTests(Case):
         self.assertEqual(shown["name"], "Sunrise Studio")
         self.assertEqual(shown["today"], "Monday 2027-01-04")
         self.assertEqual(shown["assistant_name"], "Sunrise Studio assistant")
-        self.assertNotIn("weekly-limit", shown)
+        self.assertNotIn("max-upcoming", shown)
         self.assertNotIn("per-day", shown)
 
     def test_units_mean_what_they_say(self):
-        for key, text, value in [("gap", "1 hour", 60), ("gap", "15 min", 15), ("cancel-hours", "2 days", 48), ("days-ahead", "3 weeks", 21)]:
+        for key, text, value in [("gap", "1 hour", 60), ("gap", "15 min", 15), ("cancel-hours", "2 days", 48), ("days-ahead", "3 weeks", 21), ("days-ahead", "2 months", 60), ("ask-reason", "Yes", "yes")]:
             self.assertEqual(settings.parse(key, text), value)
-        for key, text in [("gap", "2 days"), ("weekly-limit", "3 cats")]:
+        for key, text in [("gap", "2 days"), ("max-upcoming", "3 cats")]:
             with self.assertRaises(settings.Invalid):
                 settings.parse(key, text)

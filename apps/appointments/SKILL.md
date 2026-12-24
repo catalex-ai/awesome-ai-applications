@@ -39,7 +39,9 @@ Write it as JSON to a temporary file. Only `name` is required:
 ```
 
 Other settings: `address`, `phone` (one customers can call, with country code), `timezone`, `gap`,
-`days-ahead`, `weekly-limit`, `cancel-hours`, `missed-limit`, and `mode`: `times`, or `per-day` with
+`days-ahead` (how far ahead people can book, 14 days), `max-upcoming` (upcoming bookings one person can
+have, 1; past ones don't count), `reminder-hours` (24; 0 for none), `ask-reason` (`yes` suits a clinic),
+`cancel-hours`, `missed-limit`, and `mode`: `times`, or `per-day` with
 `per-day: 20` for a number of bookings a day and no set times.
 
 ## 2. Install and set up
@@ -84,12 +86,21 @@ Only the test number gets replies. To open it to more people, they add numbers f
 ## Changing things later
 
 ```bash
+~/.local/bin/appointments bookings                 # the week ahead, with each booking's ID
+~/.local/bin/appointments bookings --find asha
+~/.local/bin/appointments book "Asha Rao" "2027-01-05 10:00" --phone +15550100200
+~/.local/bin/appointments move ID "2027-01-06 11:00"   # without a time: the next free one
+~/.local/bin/appointments cancel ID
+~/.local/bin/appointments close "2027-01-05 15:00" "2027-01-05 17:00"   # people in it move by themselves
+~/.local/bin/appointments undo
+~/.local/bin/appointments set days-ahead "4 weeks"
 ~/.local/bin/appointments settings --json          # everything, now
 ~/.local/bin/appointments set duration 45          # change one
 ~/.local/bin/appointments set --file changes.json  # change several
 ~/.local/bin/appointments status                   # what's wrong, with the fix
 ```
 
+Changing a booking messages that customer, so do it only when the person asked for that change.
 If a change leaves bookings outside the new hours, the command lists them and saves nothing. Show
 the person the list; add `--yes` only if they agree. Changes apply from the next message.
 

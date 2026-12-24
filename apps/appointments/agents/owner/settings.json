@@ -13,6 +13,7 @@
       "mcp__appointments__cancel_bookings",
       "mcp__appointments__restore_booking",
       "mcp__appointments__mark_missed",
+      "mcp__appointments__move_to_next_free",
       "mcp__appointments__block_time",
       "mcp__appointments__unblock_time",
       "mcp__appointments__get_settings",

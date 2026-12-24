@@ -16,7 +16,7 @@ header small { color:var(--soft); margin-left:auto; }
 nav { display:flex; gap:4px; margin:22px 0 18px; border-bottom:1px solid var(--line); }
 nav button { background:none; border:0; border-bottom:3px solid transparent; border-radius:0; padding:8px 14px; color:var(--soft); }
 nav button[aria-current=page] { color:var(--ink); border-color:var(--mark); font-weight:600; }
-button, input, textarea { font:inherit; color:inherit; }
+button, input, textarea, select { font:inherit; color:inherit; }
 button { background:var(--card); border:1px solid var(--line); border-radius:9px; padding:6px 13px; cursor:pointer; }
 button:hover { border-color:var(--mark); }
 button.main { background:var(--mark); border-color:var(--mark); color:var(--mark-ink); font-weight:600; }
@@ -39,7 +39,7 @@ dialog { background:var(--card); color:var(--ink); border:1px solid var(--line);
 dialog::backdrop { background:#0007; }
 dialog h2 { margin:0 0 12px; font-size:20px; }
 label { display:block; margin:12px 0; color:var(--soft); font-size:14px; }
-input, textarea { display:block; width:100%; margin-top:4px; background:var(--page); color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:9px 11px; font-size:16px; }
+input, textarea, select { display:block; width:100%; margin-top:4px; background:var(--page); color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:9px 11px; font-size:16px; }
 textarea { min-height:92px; resize:vertical; }
 .error { color:var(--bad); min-height:1.5em; }
 fieldset { border:1px solid var(--line); border-radius:14px; background:var(--card); margin:0 0 16px; padding:6px 18px 14px; }
@@ -101,7 +101,7 @@ const add = (iso, n) => { const d = new Date(iso + 'T12:00Z'); d.setUTCDate(d.ge
 
 function form(title, fields, button, send) {
   const error = el('div', { className: 'error', role: 'alert' });
-  const inputs = Object.fromEntries(fields.map(f => [f.key, el(f.long ? 'textarea' : 'input', { type: f.type || 'text', value: f.value || '', placeholder: f.hint || '', required: !!f.need })]));
+  const inputs = Object.fromEntries(fields.map(f => [f.key, f.choices ? el('select', {}, ...Object.entries(f.choices).map(([k, v]) => el('option', { value: k }, v))) : el(f.long ? 'textarea' : 'input', { type: f.type || 'text', value: f.value || '', placeholder: f.hint || '', required: !!f.need })]));
   const go = el('button', { className: 'main', type: 'submit' }, button);
   const f = el('form', { onsubmit: async e => {
     e.preventDefault(); go.disabled = true; error.textContent = '';
@@ -120,8 +120,10 @@ const newBooking = start => form('New booking', [{ key: 'name', label: 'Name', n
 const move = b => form(`Move ${b.name}`, dayFields(b), 'Move', async v => same(await act('move_bookings', { moves: [{ booking_id: b.booking_id, start: when(v) }] })));
 const edit = b => form('Edit booking', [{ key: 'name', label: 'Name', value: b.name, need: 1 }, { key: 'phone', label: 'Phone', value: b.phone }, { key: 'title', label: 'Title', value: b.title }, { key: 'note', label: 'Note for yourself', value: b.note, long: 1 }], 'Save',
   async v => { const changed = Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== (b[k] || ''))); if (Object.keys(changed).length) same(await act('edit_booking', { booking_id: b.booking_id, ...changed })); });
-const close = start => form('Close some time', [{ key: 'a', label: 'From day', type: 'date', value: start, need: 1 }, { key: 'at', label: 'From time (empty for the whole day)', type: 'time' }, { key: 'b', label: 'To day', type: 'date', value: start, need: 1 }, { key: 'bt', label: 'To time', type: 'time' }, { key: 'title', label: 'Reason, only for you (optional)' }], 'Close it',
-  async v => { const r = await act('block_time', { start: when({ day: v.a, time: v.at }), end: when({ day: v.b, time: v.bt }), title: v.title }); const n = r.bookings_still_in_it.length; note(n ? `Closed. ${n} booking${n > 1 ? 's are' : ' is'} still in it: move or cancel ${n > 1 ? 'them' : 'it'}` : 'Closed', true); draw(); });
+const close = start => form('Close some time', [{ key: 'a', label: 'From day', type: 'date', value: start, need: 1 }, { key: 'at', label: 'From time (empty for the whole day)', type: 'time' }, { key: 'b', label: 'To day', type: 'date', value: start, need: 1 }, { key: 'bt', label: 'To time', type: 'time' }, { key: 'bookings', label: 'Bookings already in it', choices: { reschedule: 'Move to their next free time', keep: 'Leave them', cancel: 'Cancel them' } }, { key: 'title', label: 'Reason, only for you (optional)' }], 'Close it',
+  async v => { const r = await act('block_time', { start: when({ day: v.a, time: v.at }), end: when({ day: v.b, time: v.bt }), title: v.title, bookings: v.bookings });
+    const n = r.bookings_still_in_it.length, moved = (r.rescheduled || []).map(b => `${b.name} to ${b.when}`), tell = r.being_told || [], cannot = r.cannot_be_told || [];
+    note(['Closed', moved.length && `Moved ${moved.join(', ')}`, (r.cancelled || []).length && `Cancelled ${r.cancelled.length}`, tell.length && `Telling ${tell.join(', ')}`, cannot.length && `You’ll need to tell ${cannot.join(', ')}`, n && `${n} booking${n > 1 ? 's are' : ' is'} still in it`].filter(Boolean).join('. '), true); draw(); });
 
 function row(b) {
   const id = b.booking_id;
@@ -135,6 +137,11 @@ function row(b) {
       : past ? [q(b.status === 'missed' ? 'They came' : 'Didn’t come', () => run(() => act('mark_missed', { booking_id: id, missed: b.status !== 'missed' }), 'Saved', true))]
       : [q('Move', () => move(b)), q('Edit', () => edit(b)), q('Cancel', () => run(() => act('cancel_bookings', { booking_ids: [id] }), `Cancelled ${b.name}`, true))])));
 }
+const find = () => form('Find bookings', [{ key: 'q', label: 'Name, phone, title or note', need: 1 }], 'Find', async v => {
+  const r = await act('show_bookings', { query: v.q, first_day: add(new Date().toISOString().slice(0, 10), -180), last_day: add(new Date().toISOString().slice(0, 10), 180), include_cancelled: true });
+  const list = r.bookings.filter(b => !b.kind).reverse();
+  box.replaceChildren(el('h2', {}, `“${v.q}”`), ...(list.length ? list.slice(0, 50).map(b => el('div', { className: 'check' }, el('span', {}, b.status === 'confirmed' ? '•' : '✗'), el('div', {}, b.name, el('small', {}, [b.when, b.title, b.phone, b.status === 'confirmed' ? '' : b.status].filter(Boolean).join(' · '))))) : [el('p', {}, 'Nothing found in the last or next 6 months.')]), el('p', {}, el('button', { onclick: () => box.close() }, 'Close')));
+  return false; });
 async function schedule(mine) {
   const w = await call('/api/week' + (from && tab === 'week' ? '?from=' + from : ''));
   if (mine !== drawing) return;
@@ -144,10 +151,10 @@ async function schedule(mine) {
   main.replaceChildren(
     el('div', { className: 'bar' }, el('strong', {}, tab === 'today' ? day(w.today, { weekday: 'long', day: 'numeric', month: 'long' }) : `${day(w.from, { day: 'numeric', month: 'short' })} – ${day(w.to, { day: 'numeric', month: 'short' })}`),
       ...(tab === 'week' ? [el('button', { 'aria-label': 'Earlier week', onclick: () => { from = add(w.from, -7); draw(); } }, '‹'), el('button', { onclick: () => { from = null; draw(); } }, 'Now'), el('button', { 'aria-label': 'Later week', onclick: () => { from = add(w.from, 7); draw(); } }, '›')] : []),
-      el('button', { onclick: () => close(w.from) }, 'Close time'), el('button', { className: 'main', onclick: () => newBooking(w.from) }, 'New booking')),
+      el('button', { onclick: find }, 'Find'), el('button', { onclick: () => close(w.from) }, 'Close time'), el('button', { className: 'main', onclick: () => newBooking(w.from) }, 'New booking')),
     ...days.map(d => { const list = w.bookings.filter(b => b.start.slice(0, 10) === d || (b.kind && b.start.slice(0, 10) < d && b.end > d));
       return el('section', { className: 'day' }, tab === 'week' ? el('h2', {}, day(d, { weekday: 'long', day: 'numeric', month: 'short' })) : null, ...(list.length ? list.map(row) : [el('div', { className: 'empty' }, tab === 'today' ? 'Nothing booked today.' : 'Nothing booked')])); }),
-    pending.length ? el('div', { className: 'told' }, el('b', {}, 'Messages about changes'), ...pending.map(m => el('div', {}, `${m.name || 'Customer'}: ${m.result}`))) : null,
+    pending.length ? el('div', { className: 'told' }, el('b', {}, 'Messages to customers'), ...pending.map(m => el('div', {}, `${m.name || 'Customer'}, ${m.about}: ${m.result}`))) : null,
     el('p', { className: 'empty' }, w.test_number ? `Test number: ${w.test_number}. ` : 'Nobody can book yet: add a test number in Settings. ', w.storage === 'google' ? 'Bookings are in Google Calendar.' : 'Bookings are kept on this Mac.'));
 }
 async function preferences(mine) {

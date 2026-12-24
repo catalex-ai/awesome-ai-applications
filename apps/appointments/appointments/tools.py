@@ -22,7 +22,7 @@ CUSTOMER = {
     "free_times": tool("Free times. Without a day, the next few. With `near`, the free times closest to the one they want.", day=DAY, near=START),
     "get_my_name": tool("The name saved for this person, or a suggested one to check with them."),
     "set_my_name": tool("Save the name this person gave.", ["name"], name=TEXT),
-    "prepare_booking": tool("Check and hold a new booking. Nothing is booked until confirm. If they already said yes to exactly this, call confirm next.", ["start"], start=START),
+    "prepare_booking": tool("Check and hold a new booking. Nothing is booked until confirm. If they already said yes to exactly this, call confirm next.", ["start"], start=START, reason={"type": "string", "description": "What it's for, in their words, if they said"}),
     "prepare_move": tool("Check and hold a move of one of their bookings. Nothing changes until confirm.", ["booking_id", "start"], booking_id=TEXT, start=START),
     "prepare_cancel": tool("Check and hold a cancellation. Nothing changes until confirm.", ["booking_id"], booking_id=TEXT),
     "confirm": tool("Save a prepared change, only after this person said yes to it.", ["proposal_id"], proposal_id=TEXT),
@@ -42,7 +42,9 @@ OWNER = {
     "cancel_bookings": tool("Cancel one or many bookings, at once.", ["booking_ids"], booking_ids={"type": "array", "items": TEXT}),
     "restore_booking": tool("Bring back a cancelled booking.", ["booking_id"], booking_id=TEXT, allow_overlap=YES_NO),
     "mark_missed": tool("Mark that someone didn't come. missed=false clears it, or excuses a late cancellation.", ["booking_id"], booking_id=TEXT, missed=YES_NO),
-    "block_time": tool("Close a period or whole days to customers. Bookings already there stay and are listed.", ["start", "end"], start=START, end=START, title=TEXT),
+    "move_to_next_free": tool("Move bookings to the next free time after their own, for when the owner doesn't say where to.", ["booking_ids"], booking_ids={"type": "array", "items": TEXT}),
+    "block_time": tool("Close a period or whole days, for when the owner can't work then. Upcoming bookings in it move to their next free time by themselves, and customers are told.", ["start", "end"], start=START, end=START, title=TEXT,
+                       bookings={"type": "string", "description": "reschedule (the default), keep, or cancel: only when the owner said to leave or cancel them"}),
     "unblock_time": tool("Open blocked time again.", ["block_id"], block_id=TEXT),
     "get_settings": tool("Every setting and its value."),
     "change_settings": tool("Change settings, as text: for example {\"hours\": \"10:00-18:00\", \"duration\": \"45\"}. Names come from get_settings.", ["changes"], changes={"type": "object", "additionalProperties": TEXT}),
@@ -66,7 +68,7 @@ def _customer(desk, customer, name, a):
     if name == "confirm":
         return desk.confirm(customer, a["proposal_id"])
     action = {"prepare_booking": "book", "prepare_move": "move", "prepare_cancel": "cancel"}[name]
-    return desk.propose(customer, action, a.get("start"), a.get("booking_id"))
+    return desk.propose(customer, action, a.get("start"), a.get("booking_id"), a.get("reason", ""))
 
 
 def _owner(desk, name, a):
@@ -92,7 +94,9 @@ def _owner(desk, name, a):
     if name == "mark_missed":
         return desk.missed(a["booking_id"], a.get("missed", True))
     if name == "block_time":
-        return desk.block(a["start"], a["end"], a.get("title", ""))
+        return desk.block(a["start"], a["end"], a.get("title", ""), a.get("bookings", "reschedule"))
+    if name == "move_to_next_free":
+        return desk.move_to_next_free(a["booking_ids"])
     if name == "unblock_time":
         return desk.unblock(a["block_id"])
     if name == "get_settings":

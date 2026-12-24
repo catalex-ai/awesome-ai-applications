@@ -10,13 +10,21 @@ from .desk import Desk
 from .settings import Invalid
 from .store import Unavailable
 from .terminal import NeedsPerson, Terminal
+from .tools import Session
 
 USAGE = """Appointments, powered by CatalEx
 
   appointments                      set up, or continue
   appointments status               what works, and how to fix what doesn't
   appointments open                 open the website
-  appointments bookings [DAY]       this week's bookings, or one day's
+
+  appointments bookings [DAY]       the week ahead, or one day; --find NAME searches
+  appointments book NAME WHEN       add one, such as: book "Asha Rao" "2027-01-05 10:00" --phone +15550100200
+  appointments move ID WHEN         move one; without WHEN, to its next free time
+  appointments cancel ID...         cancel
+  appointments close FROM TO        close time; bookings in it move to their next free time
+  appointments undo                 take back the last change
+
   appointments settings             every setting
   appointments set SETTING VALUE    change one, such as: set duration 45
   appointments connect google       keep bookings in Google Calendar
@@ -47,7 +55,25 @@ def parser():
     commands.add_parser("settings").add_argument("--json", action="store_true")
     bookings = commands.add_parser("bookings")
     bookings.add_argument("day", nargs="?")
+    bookings.add_argument("--find", help="part of a name, phone, title or note")
     bookings.add_argument("--json", action="store_true")
+    book = commands.add_parser("book")
+    book.add_argument("name")
+    book.add_argument("when")
+    book.add_argument("--phone")
+    book.add_argument("--title")
+    book.add_argument("--minutes", type=int)
+    move = commands.add_parser("move")
+    move.add_argument("id")
+    move.add_argument("when", nargs="?")
+    commands.add_parser("cancel").add_argument("id", nargs="+")
+    close = commands.add_parser("close")
+    close.add_argument("start")
+    close.add_argument("end")
+    close.add_argument("--bookings", choices=("reschedule", "keep", "cancel"), default="reschedule")
+    commands.add_parser("undo")
+    for name in ("book", "move", "cancel", "close", "undo"):
+        commands.choices[name].add_argument("--json", action="store_true")
     change = commands.add_parser("set")
     change.add_argument("setting", nargs="?")
     change.add_argument("value", nargs="*")
@@ -103,6 +129,53 @@ def change(options, term):
         term.say(f"{settings.SPEC[key][0]}: {value or '–'}")
 
 
+def when(text):
+    return text.strip().replace(" ", "T", 1)
+
+
+def do(options, term):
+    """A change to bookings, through the same tools as the owner's agent."""
+    given = {k: v for k, v in vars(options).items() if v is not None}
+    tool, arguments = {
+        "book": lambda: ("create_booking", {"name": options.name, "start": when(options.when)} | {k: given[k] for k in ("phone", "title", "minutes") if k in given}),
+        "move": lambda: ("move_bookings", {"moves": [{"booking_id": options.id, "start": when(options.when)}]}) if options.when else ("move_to_next_free", {"booking_ids": [options.id]}),
+        "cancel": lambda: ("cancel_bookings", {"booking_ids": options.id}),
+        "close": lambda: ("block_time", {"start": when(options.start), "end": when(options.end), "bookings": options.bookings}),
+        "undo": lambda: ("undo_last_change", {}),
+    }[options.command]()
+    result = Session("owner", chat=False).call(tool, arguments)
+    if options.json:
+        term.say(json.dumps(result, ensure_ascii=False))
+        return 0 if result["done"] else 1
+    if not result["done"]:
+        term.say(result.get("reason", "That didn't work."))
+        for problem in result.get("problems", []) + result.get("failed", []):
+            term.say(f"  {problem['name']}: {problem['reason']}")
+        if result.get("free_times"):
+            term.say("Free: " + ", ".join(t[11:16] for t in result["free_times"]))
+    elif "blocked" in result:
+        term.say("Closed.")
+    elif "undid" in result:
+        term.say(f"Undone: {result['undid']}")
+    for b in result.get("bookings", []) + result.get("rescheduled", []) + result.get("cancelled", []):
+        term.say(line(b))
+    for b in result.get("bookings_still_in_it", []):
+        term.say(f"Still in that time: {line(b).strip()}")
+    for key, words in (("being_told", "Telling"), ("cannot_be_told", "Tell them yourself, they've never written to this number")):
+        if result.get(key):
+            term.say(f"{words}: {', '.join(result[key])}")
+    if result.get("warning"):
+        term.say(result["warning"])
+    return 0 if result["done"] else 1
+
+
+def line(b):
+    if "when" not in b:
+        return f"  {b['start'][:16].replace('T', ' ')} to {b['end'][:16].replace('T', ' ')}  {b['title'] or 'Closed'}  {b['booking_id']}"
+    extra = "  ".join(x for x in (b.get("title"), b.get("phone"), "" if b["status"] == "confirmed" else b["status"]) if x)
+    return f"  {b['when']}  {b['name']}  {extra + '  ' if extra else ''}{b['booking_id']}"
+
+
 def main(words=None):
     options = parser().parse_args(words)
     term, command = Terminal(), options.command or "setup"
@@ -142,12 +215,13 @@ def main(words=None):
         elif command == "set":
             change(options, term)
         elif command == "bookings":
-            found = Desk().bookings(options.day)
+            found = Desk().bookings(options.day, query=options.find)
             if options.json:
                 term.say(json.dumps(found, ensure_ascii=False))
             else:
-                lines = [f"  {b['when']}  {b['name']}" for b in found["bookings"] if "when" in b]
-                term.say("\n".join(lines) or "No bookings.")
+                term.say("\n".join(line(b) for b in found["bookings"]) or "No bookings.")
+        elif command in ("book", "move", "cancel", "close", "undo"):
+            return do(options, term)
         elif command == "uninstall":
             install.uninstall(term, given)
     except CatalexError as problem:

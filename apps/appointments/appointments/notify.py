@@ -35,7 +35,7 @@ def service_running():
 
 def recent():
     words = {"told": "told", "failed": "not told", "unreachable": "can't be messaged: they have never written to this number"}
-    return [{"name": i["name"], "changes": i["sentences"], "result": words.get(i["state"], "being told now")} for i in reversed(_load()[-30:])]
+    return [{"name": i["name"], "about": "a reminder" if i.get("reminder") else "a change", "changes": i["sentences"], "result": words.get(i["state"], "being told now")} for i in reversed(_load()[-30:])]
 
 
 def unreported_failures():
@@ -69,17 +69,22 @@ class Notifier:
     def _notice(self, items):
         with self.desk.open() as desk:
             now, known, people = desk.now(), desk.known(), desk.people
-            changes = {}
+            changes, soon = {}, {}
             for booking in desk.store.between(now - timedelta(days=1), now + AHEAD, cancelled=True):
                 sentence = desk.news(booking, known)
                 if sentence:
                     changes.setdefault(people.current(booking["customer"]), []).append((booking, sentence))
+                elif desk.reminder_due(booking, known):
+                    soon.setdefault(people.current(booking["customer"]), []).append((booking, f"Their {desk.settings['booking-word']} is on {desk.say(booking)}."))
+            # One message at a time: a reminder waits until a change is told.
+            busy = set(changes) | {i["customer"] for i in items if i["state"] in ACTIVE and not i.get("reminder")}
+            soon = {c: found for c, found in soon.items() if c not in busy and people.get(c).get("ref")}
             # A change that was taken back before anyone heard needs no message.
-            items = [i for i in items if i["state"] != "waiting" or i["customer"] in changes]
-            for customer, found in changes.items():
+            items = [i for i in items if i["state"] != "waiting" or i["customer"] in (soon if i.get("reminder") else changes)]
+            for customer, found, reminder in [(c, f, False) for c, f in changes.items()] + [(c, f, True) for c, f in soon.items()]:
                 found.sort(key=lambda x: moment(x[0]["start"]))
                 states = {b["id"]: desk.state(b) for b, _ in found}
-                last = next((i for i in reversed(items) if i["customer"] == customer), None)
+                last = next((i for i in reversed(items) if i["customer"] == customer and i.get("reminder", False) == reminder), None)
                 if last and last["states"] == states and last["state"] != "told":
                     continue
                 if last and last["state"] == "waiting":
@@ -87,7 +92,7 @@ class Notifier:
                 record = people.get(customer)
                 items.append({"id": secrets.token_hex(12), "customer": customer, "name": found[0][0].get("name", ""), "ref": record.get("ref"),
                               "states": states, "was": {b["id"]: known.get(b["id"]) for b, _ in found}, "sentences": [s for _, s in found],
-                              "state": "waiting" if record.get("ref") else "unreachable", "since": now.timestamp()})
+                              "state": "waiting" if record.get("ref") else "unreachable", "since": now.timestamp(), "reminder": reminder})
         return items
 
     def _save(self, item, **changes):
@@ -117,7 +122,7 @@ class Notifier:
             known, fresh = desk.known(), {}
             for booking_id, told in item["states"].items():
                 booking = desk.store.get(booking_id)
-                if booking and desk.state(booking) == told and desk.news(booking, known):
+                if booking and desk.state(booking) == told and (desk.reminder_due(booking, known) if item.get("reminder") else desk.news(booking, known)):
                     fresh[booking_id] = told
             if fresh != item["states"]:
                 with files.lock(files.data_dir() / ".outbox.lock"):
@@ -133,13 +138,15 @@ class Notifier:
         ids = install()
         try:
             if item["state"] == "sending":
-                text = ("The business changed this customer's bookings, and they don't know yet. Message them now, in one short and friendly message in your usual voice. "
+                text = ("This customer has a booking coming up. Remind them now, in one short and friendly message in your usual voice. Say exactly this: "
+                        + " ".join(item["sentences"]) + " Add that they can reply here if they need to change it. Don't ask them to confirm, and don't mention this request."
+                        ) if item.get("reminder") else ("The business changed this customer's bookings, and they don't know yet. Message them now, in one short and friendly message in your usual voice. "
                         "Say exactly this news: " + " ".join(item["sentences"]) + " If it was moved or cancelled, offer to find another time. "
                         "Don't ask them to confirm, and don't mention this request.")
                 done = self.run("delegations", "send", ids["owner_agent"], "--to", item["ref"], "--text", text, "--idempotency-key", "appointments-" + item["id"])
                 self._save(item, state="sent", message=done["delegation_id"])
             else:
-                done = self.run("messages", "send", "--agent", ids["customer_agent"], "--to", item["ref"], "--text", " ".join(item["sentences"]), "--idempotency-key", "appointments-direct-" + item["id"])
+                done = self.run("messages", "send", "--agent", ids["customer_agent"], "--to", item["ref"], "--text", ("A reminder: " if item.get("reminder") else "") + " ".join(item["sentences"]).replace("Their ", "Your "), "--idempotency-key", "appointments-direct-" + item["id"])
                 self._save(item, state="direct_sent", message=done.get("send_id") or done.get("id"))
                 self._direct_result(item, done)
         except CatalexError as problem:
@@ -185,5 +192,5 @@ class Notifier:
         """Not told: the change is news again when they next write."""
         with self.desk.open() as desk:
             known = desk.known()
-            desk.set_known({b: item["was"][b] for b, told in item["states"].items() if known.get(b) == told})
+            desk.set_known({b: item["was"][b] for b, told in item["states"].items() if known.get(b) and {k: v for k, v in known[b].items() if k != "at"} == told})
         self._save(item, state="failed", why=why)

@@ -113,7 +113,7 @@ class OwnerTests(Case):
 
     def test_blocked_time_lists_bookings_and_stops_new_ones(self):
         self.book(self.customer(), "2027-01-05T10:00")
-        blocked = self.desk.block("2027-01-05", "2027-01-05", "Holiday")
+        blocked = self.desk.block("2027-01-05", "2027-01-05", "Holiday", bookings="keep")
         self.assertEqual([b["name"] for b in blocked["bookings_still_in_it"]], ["Asha"])
         self.assertEqual(self.desk.day_overview("2027-01-05")["free_times"], [])
         self.desk.unblock(blocked["blocked"]["booking_id"])

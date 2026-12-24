@@ -88,13 +88,6 @@ class CustomerTests(Case):
         self.assertEqual(len(seen["free_times"]), 3)
         self.assertNotIn("Asha", str(seen))
 
-    def test_weekly_limit(self):
-        asha = self.customer()
-        for day in (5, 6, 7):
-            self.book(asha, f"2027-01-{day:02d}T10:00")
-        self.assertIn("3 bookings within 7 days", self.desk.propose(asha, "book", "2027-01-08T10:00")["reason"])
-        self.book(asha, "2027-01-12T10:00")
-
     def test_late_changes_and_missed_bookings(self):
         asha = self.customer()
         first = self.book(asha, "2027-01-04T15:00")
@@ -177,7 +170,7 @@ class PeopleTests(Case):
 
 class ClockChangeTests(Case):
     zone = ZoneInfo("America/New_York")
-    business = {"name": "S", "timezone": "America/New_York", "days": "daily"}
+    business = {"name": "S", "timezone": "America/New_York", "days": "daily", "max-upcoming": 9}
 
     def test_nine_stays_nine_when_clocks_change(self):
         self.clock = datetime(2027, 3, 12, 8, tzinfo=self.zone)

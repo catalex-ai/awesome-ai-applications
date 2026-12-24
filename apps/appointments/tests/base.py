@@ -15,7 +15,7 @@ class Case(unittest.TestCase):
     """A fresh data folder and a clock standing at Monday 4 January 2027, 8:00."""
 
     zone = IST
-    business = {"name": "Sunrise Studio", "timezone": "Asia/Kolkata", "days": "mon-sat"}
+    business = {"name": "Sunrise Studio", "timezone": "Asia/Kolkata", "days": "mon-sat", "max-upcoming": 20, "reminder-hours": 0}
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

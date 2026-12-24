@@ -7,7 +7,9 @@ who sees people by appointment.
   their own appointments.
 - **You message yourself.** Your own agent runs the day: *"who's coming tomorrow?"*, *"I'm off Friday,
   move everyone to Monday"*, *"undo that"*.
-- **Customers hear about your changes** in their own chat, automatically.
+- **Can't make it?** Say *"I can't do 3 to 5 tomorrow"*. Everyone booked then moves to their next free
+  time, is told in their own chat, and can pick another.
+- **Customers get a reminder** the day before.
 - **A website on your Mac** shows the week and every setting.
 
 ## Install
@@ -46,7 +48,15 @@ appointments set duration 45          booking length
 appointments set hours 10am-6pm
 appointments set booking-word lesson  what you call a booking
 appointments set test-number +15550100200
-appointments bookings                 the week ahead
+appointments set days-ahead "4 weeks" how far ahead people can book (2 weeks to start with)
+appointments set max-upcoming 2       upcoming bookings one person can have (1 to start with)
+appointments set reminder-hours 0     no reminders
+appointments bookings                 the week ahead; add --find NAME to search
+appointments book "Asha Rao" "2027-01-05 10:00" --phone +15550100200
+appointments move ID "2027-01-06 11:00"
+appointments cancel ID
+appointments close "2027-01-05 15:00" "2027-01-05 17:00"
+appointments undo
 appointments status                   what works, and how to fix what doesn't
 appointments stop                     no more customer replies, until: appointments start
 appointments uninstall
@@ -71,7 +81,8 @@ No Google? Choose to skip, and bookings are kept on your Mac.
 - Your Mac must be on and awake for the agents to answer.
 - WhatsApp only lets the agent write to people who have written to your number. If you book somebody who
   never has, your agent tells you to let them know yourself.
-- Customers can move a booking until 12 hours before, book 14 days ahead, and hold 3 bookings a week.
+- Customers can move a booking until 12 hours before, book 14 days ahead, and have one upcoming
+  booking at a time. Past ones don't count. If you moved them at short notice, they can still change it.
   Cancelling later than that counts as a missed booking.
   All of these are settings. None apply to you.
 - It's for booking. It isn't a medical record system, and it isn't built for health rules such as HIPAA.

@@ -27,6 +27,7 @@ REVOKE = "https://oauth2.googleapis.com/revoke"
 NARROW = ("https://www.googleapis.com/auth/calendar.app.created", "https://www.googleapis.com/auth/calendar.freebusy")
 WIDE = ("https://www.googleapis.com/auth/calendar",)
 KEYCHAIN = ("-a", "appointments", "-s", "Appointments Google Calendar")
+FLAGS = ("late", "loose")
 FIELDS = ("kind", "status", "mode", "customer", "name", "phone", "title", "note", "by")
 
 
@@ -202,8 +203,9 @@ class GoogleStore:
             else:
                 return None
         booking["status"] = "cancelled" if event.get("status") == "cancelled" else "missed" if private.get("status") == "missed" else "confirmed"
-        if private.get("late") == "yes":
-            booking["late"] = True
+        for flag in FLAGS:
+            if private.get(flag) == "yes":
+                booking[flag] = True
         if event.get("transparency") == "transparent" and booking["kind"] == "external":
             booking["free"] = True
         return booking | {"id": event["id"], "etag": event.get("etag")}
@@ -212,7 +214,7 @@ class GoogleStore:
     def _encode(b):
         summary = " – ".join(x for x in (b["name"], b.get("title")) if x) if b["kind"] == "booking" else b.get("title") or "Closed"
         about = "\n".join(x for x in (b.get("phone"), b.get("note")) if x)
-        private = {k: str(b.get(k) or "") for k in FIELDS} | {"app": "appointments", "late": "yes" if b.get("late") else "no"}
+        private = {k: str(b.get(k) or "") for k in FIELDS} | {"app": "appointments"} | {f: "yes" if b.get(f) else "no" for f in FLAGS}
         return {"summary": summary, "description": about, "status": "cancelled" if b["status"] == "cancelled" else "confirmed",
                 "start": {"dateTime": b["start"]}, "end": {"dateTime": b["end"]}, "extendedProperties": {"private": private}}
 
