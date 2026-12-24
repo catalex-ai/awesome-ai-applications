@@ -79,7 +79,33 @@ class WebsiteTests(Case):
         self.assertFalse(self.ask("POST", "/api/do", {"tool": "confirm", "arguments": {}})[1]["done"])
         self.assertFalse(self.ask("POST", "/api/google", {"key": "{}"})[1]["done"])
 
+    def test_everything_the_page_loads_is_here_and_private(self):
+        import re
+        from appointments.website import FILES
+        wanted = re.findall(r'(?:src|href)="(/[^"]+)"', (APP / "web/index.html").read_text()) + re.findall(r"url\((/[^)]+)\)", (APP / "web/app.css").read_text())
+        self.assertEqual(sorted(set(wanted)), sorted(set(FILES) - {"/"}))
+        for path in wanted:
+            with self.subTest(path=path):
+                self.assertEqual(self.ask("GET", path, cookie=False)[0], 403)
+
+    def test_the_calendar_knows_the_hours_and_forgets_reopened_time(self):
+        week = self.ask("GET", "/api/week")[1]
+        self.assertEqual(week["now"][:10], week["today"])
+        self.assertTrue(week["hours"]["spans"])
+        day = week["to"]
+        self.assertEqual(self.ask("GET", f"/api/week?from={day}&to={day}")[1]["to"], day)
+        shut = self.ask("POST", "/api/do", {"tool": "block_time", "arguments": {"start": day + "T10:00", "end": day + "T11:00"}})[1]
+        closed = lambda: [b for b in self.ask("GET", "/api/week")[1]["bookings"] if b.get("kind") == "blocked"]
+        self.assertEqual(len(closed()), 1)
+        self.assertTrue(self.ask("POST", "/api/do", {"tool": "unblock_time", "arguments": {"block_id": shut["blocked"]["booking_id"]}})[1]["done"])
+        self.assertEqual(closed(), [])
+
+    def test_opening_leaves_out_breaks(self):
+        from appointments.website import opening
+        hours = opening(settings.defaults() | {"hours": ["09:00", "17:00"], "breaks": [["13:00", "14:00"], ["16:30", "17:00"]]})
+        self.assertEqual(hours["spans"], [["09:00", "13:00"], ["14:00", "16:30"]])
+
     def test_the_page_never_builds_html_from_data(self):
-        page = (APP / "web/index.html").read_text()
+        page = (APP / "web/index.html").read_text() + (APP / "web/app.js").read_text()
         for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "http://", "https://"):
             self.assertNotIn(unsafe, page)

@@ -556,7 +556,7 @@ class Desk:
             ids = {i for p in self.people.find(query) for i in self.people.ids(p["customer_id"])}
             words = str(query).lower()
             found = [b for b in found if b.get("customer") in ids or words in f"{b.get('name', '')} {b.get('title', '')} {b.get('note', '')}".lower()]
-        return {"from": start.isoformat(), "to": end.isoformat(), "bookings": [self.for_owner(b) for b in found]}
+        return {"from": start.isoformat(), "to": end.isoformat(), "bookings": [self.for_owner(b) for b in found if b["kind"] == "booking" or b["status"] != "cancelled"]}
 
     @locked
     def find_customers(self, query):
