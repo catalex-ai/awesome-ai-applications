@@ -4,7 +4,7 @@
 
 Read-only by design. It audits, labels, and recommends. It never deletes, moves, or renames a file.
 
-First skill in CatalEx Everyday Skills.
+First skill in Awesome AI Applications.
 
 ## Two modes
 
@@ -50,7 +50,7 @@ Installed as a skill, you just talk to it — "clean up my Downloads folder", "m
 By hand, it is one command:
 
 ```bash
-python3 skills/drive-detox/scripts/detox.py --target ~/Downloads
+python3 apps/drive-detox/scripts/detox.py --target ~/Downloads
 ```
 
 It scans, analyzes, and prints a finished report. `--target auto` finds Google Drive for desktop, `--diagnose` shows what is set up, `--save <path>` keeps a copy.
@@ -67,7 +67,7 @@ It scans, analyzes, and prints a finished report. `--target auto` finds Google D
 ## Run the tests
 
 ```bash
-python3 -m unittest discover -s skills/drive-detox/tests -v
+python3 -m unittest discover -s apps/drive-detox/tests -v
 ```
 
 116 tests. Full walkthrough, including how to prove the read-only claim yourself: [TESTING.md](TESTING.md).

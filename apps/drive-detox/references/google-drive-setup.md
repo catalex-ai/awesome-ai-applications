@@ -72,15 +72,15 @@ This route uses the plain Drive API, which is generally available, so it needs n
    ```
 4. Confirm what that token can actually do, before using it:
    ```bash
-   python3 skills/drive-detox/scripts/drive_inventory.py --check-scopes-only
+   python3 apps/drive-detox/scripts/drive_inventory.py --check-scopes-only
    ```
    It prints the scopes Google reports for the token. If anything beyond `drive.readonly`, `drive.metadata.readonly`, and identity scopes shows up, the script exits without listing a single file.
 5. Pull the inventory and analyze it:
    ```bash
-   python3 skills/drive-detox/scripts/drive_inventory.py \
+   python3 apps/drive-detox/scripts/drive_inventory.py \
      --quota-project YOUR_PROJECT_ID --output /tmp/drive-inventory.json
 
-   python3 skills/drive-detox/scripts/analyze_inventory.py \
+   python3 apps/drive-detox/scripts/analyze_inventory.py \
      /tmp/drive-inventory.json --older-than-days 730
    ```
    Write the inventory to `/tmp`, never into the repo — it lists your real file names.

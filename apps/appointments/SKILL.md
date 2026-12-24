@@ -50,8 +50,8 @@ take a few minutes. What's your clinic called?"
 `ADMIN` below means `PACKAGE/.venv/bin/python PACKAGE/tools/admin.py`.
 
 1. **Get the package (silent).** If `tools/admin.py` is next to this file, that
-   folder is `PACKAGE`. Otherwise clone `https://github.com/catalex-ai/everyday-skills.git`
-   to a temporary folder and copy `skills/doctor-appointment/` to the workspace as
+   folder is `PACKAGE`. Otherwise clone `https://github.com/catalex-ai/awesome-ai-applications.git`
+   to a temporary folder and copy `apps/appointments/` to the workspace as
    `doctor-assistant/`. An existing `doctor-assistant/` is reused, never
    overwritten. If `PACKAGE/.venv` is missing: `python3 -m venv PACKAGE/.venv` then
    `PACKAGE/.venv/bin/pip install -q -r PACKAGE/requirements.lock.txt`.

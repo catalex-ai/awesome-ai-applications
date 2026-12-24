@@ -50,7 +50,7 @@ See [PRIVACY.md](PRIVACY.md).
 
 Give your coding assistant this prompt:
 
-> Read https://raw.githubusercontent.com/catalex-ai/everyday-skills/main/skills/digital-twin/SKILL.md
+> Read https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/apps/digital-twin/SKILL.md
 > and set up the Digital Twin here.
 
 Or by hand, one script:

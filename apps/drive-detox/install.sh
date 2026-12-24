@@ -1,8 +1,8 @@
 #!/bin/bash
-# Install a CatalEx Everyday Skill into a folder you can talk to Claude from.
+# Install Drive Detox into a folder you can talk to Claude from.
 #
-#   skills/drive-detox/install.sh              # installs Drive Detox into ~/drive-detox
-#   skills/drive-detox/install.sh ~/my-folder  # installs it somewhere else
+#   apps/drive-detox/install.sh              # installs Drive Detox into ~/drive-detox
+#   apps/drive-detox/install.sh ~/my-folder  # installs it somewhere else
 #
 # Nothing outside the target folder is touched, and no existing file is
 # overwritten without being named below.
@@ -14,7 +14,7 @@ SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"  # this skill's own folde
 
 if [ ! -f "$SOURCE/SKILL.md" ]; then
   echo "Can't find the $SKILL skill next to this script." >&2
-  echo "Run it from inside the everyday-skills folder you downloaded." >&2
+  echo "Run it from inside the awesome-ai-applications folder you downloaded." >&2
   exit 1
 fi
 

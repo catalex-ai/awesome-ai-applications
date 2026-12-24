@@ -9,7 +9,7 @@ Bookings are kept either in the clinic's **Google Calendar + Sheets** or on
 
 Give your coding assistant this prompt:
 
-> Read https://raw.githubusercontent.com/catalex-ai/everyday-skills/main/skills/doctor-appointment/SKILL.md
+> Read https://raw.githubusercontent.com/catalex-ai/awesome-ai-applications/main/apps/appointments/SKILL.md
 > and set up the Doctor Assistant here.
 
 It installs the prebuilt tools, asks a few plain questions (clinic name, hours,
