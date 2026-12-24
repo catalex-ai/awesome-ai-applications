@@ -116,6 +116,14 @@ class IncidentTest(unittest.TestCase):
         logs.main(["remove", str(self.logs)])
         self.assertIn("None are allowed", self.ok("log_files"))
 
+    def test_attached_logs_are_read_and_cleaned_too(self):
+        folder = store.HOME / ".relay/attachments/a1"
+        folder.mkdir(parents=True)
+        (folder / "web.log").write_text("ERROR token=s3cretpw refused\n")
+        self.assertIn("attached/a1/web.log", self.ok("log_files"))
+        self.assertIn("refused", self.ok("read_log", file="attached/a1/web.log"))
+        self.assertNotIn("s3cretpw", self.ok("log_problems", file="attached/a1/web.log"))
+
     def test_times_are_read_in_common_forms(self):
         expected = datetime(2026, 12, 24, 10, 11, 12, tzinfo=timezone.utc).timestamp()
         for line in ("2026-12-24T10:11:12.123Z x", "2026-12-24 15:41:12+05:30 x", "2026-12-24 10:11:12,55 x", '1.2.3.4 - - [24/Dec/2026:10:11:12 +0000] "GET /"', "Dec 24 10:11:12 host x"):

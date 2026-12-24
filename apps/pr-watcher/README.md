@@ -68,7 +68,7 @@ Your Mac needs to be on for it to answer.
 
 ## What was tried
 
-The tests run it against a pretend GitHub, including limits, repeats and failed posts. In the CatalEx app it watched and reviewed a real public repository without a key. Posting a comment and private repositories were tested only against the pretend GitHub, and delivery to Slack or WhatsApp wasn't tried.
+The tests run it against a pretend GitHub, including limits, repeats and failed posts. In the CatalEx app it started watching a real public repository without a key, but reached GitHub's hourly limit before its first review, so it now asks for less at a time. A full review there, checks at set times, posting a comment, private repositories and delivery to Slack or WhatsApp have been tried only against the pretend GitHub or not at all.
 
 ## Make it yours
 
