@@ -49,8 +49,9 @@ class WebsiteTests(Case):
     def test_only_this_computers_page_gets_in(self):
         self.assertEqual(self.ask("GET", "/", cookie=False)[0], 403)
         self.assertEqual(self.ask("GET", "/?key=wrong", cookie=False)[0], 403)
+        # A redirect here would lock out anyone who clicked the link on another page.
         status, _, reply = self.ask("GET", "/?key=" + self.info["token"], cookie=False)
-        self.assertEqual((status, reply.getheader("Location")), (303, "/"))
+        self.assertEqual((status, reply.getheader("Location")), (200, None))
         self.assertIn("HttpOnly; SameSite=Strict", reply.getheader("Set-Cookie"))
         self.assertEqual(self.ask("GET", "/")[0], 200)
         do = {"tool": "undo_last_change"}
